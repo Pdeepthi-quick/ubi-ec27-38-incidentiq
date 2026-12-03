@@ -1,0 +1,17 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17          # PostgreSQL 17 with pgvector built in
+    env_file: .env                         # reads POSTGRES_USER, PASSWORD, DB
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"      # laptop port : container port
+    volumes:
+      - pgdata:/var/lib/postgresql/data    # keeps data when the container stops
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro   # runs our SQL on first start
+    healthcheck:                           # Docker checks the DB is ready
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
