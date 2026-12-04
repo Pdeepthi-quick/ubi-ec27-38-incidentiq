@@ -1,0 +1,2 @@
+# Ruff (linter) settings: tells it which folders contain our own code
+src = ["backend", "."]

@@ -64,12 +64,14 @@ def write_sample(folder):
     SAMPLE.mkdir(parents=True, exist_ok=True)
     for log_file in folder.rglob("*.log"):
         sample_file = SAMPLE / f"{log_file.stem}_sample.log"
-        with open(log_file, encoding="utf-8", errors="replace") as source:
-            with open(sample_file, "w", encoding="utf-8") as sample:
-                for line_number, line in enumerate(source):
-                    if line_number == SAMPLE_LINES:
-                        break
-                    sample.write(line)
+        with (
+            open(log_file, encoding="utf-8", errors="replace") as source,
+            open(sample_file, "w", encoding="utf-8") as sample,
+        ):
+            for line_number, line in enumerate(source):
+                if line_number == SAMPLE_LINES:
+                    break
+                sample.write(line)
         print(f"  sample saved: {sample_file}")
         
         
