@@ -1,0 +1,6 @@
+# Tools for development and CI: testing, coverage, linting
+-r backend/requirements.txt
+pytest
+pytest-cov
+httpx
+ruff
