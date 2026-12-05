@@ -1,5 +1,6 @@
 # Tools for development and CI: testing, coverage, linting
 -r backend/requirements.txt
+-r pipelines/requirements.txt
 pytest
 pytest-cov
 httpx2
