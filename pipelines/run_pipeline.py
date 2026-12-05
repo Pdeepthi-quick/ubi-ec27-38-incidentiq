@@ -39,7 +39,9 @@ def main() -> None:
             service, BRONZE_FILES[service], SILVER_ROOT, args.start, args.end
         )
         print(f"{service}: building Gold")
-        build_gold(service, SILVER_ROOT, GOLD_ROOT, args.start, args.end)
+        gold_stats = build_gold(service, SILVER_ROOT, GOLD_ROOT, args.start, args.end)
+        gold_rows = sum(gold_stats["rows_per_day"].values())
+        print(f"{service}: Gold has {gold_rows:,} template-minute rows")
         print(f"{service}: data-quality checks")
         for check in run_quality_checks(service, silver_stats, SILVER_ROOT, GOLD_ROOT):
             status = "PASS" if check["passed"] else "FAIL"
