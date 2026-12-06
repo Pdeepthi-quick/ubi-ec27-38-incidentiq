@@ -1,14 +1,10 @@
 """Shared test helpers for the pipeline tests.
 
 pytest loads conftest.py automatically, so every test in this folder can
-use the fixtures below just by naming them as arguments.
+use the fixtures below (and db_conn from tests/conftest.py) just by naming
+them as arguments.
 """
 
-import os
-import uuid
-from pathlib import Path
-
-import psycopg
 import pytest
 
 from pipelines.anomalies import build_anomalies
@@ -16,35 +12,11 @@ from pipelines.gold import build_gold
 from pipelines.quality import run_quality_checks
 from pipelines.silver import build_silver
 
-SCHEMA_SQL = Path("infra/db/init/002_schema.sql").read_text()
-
 TINY_SSH_LINES = [
     "Dec 31 23:59:58 LabSZ sshd[1]: Failed password for root from 10.0.0.1 port 22 ssh2",
     "Dec 31 23:59:59 LabSZ sshd[2]: Failed password for admin from 10.0.0.2 port 23 ssh2",
     "Jan  1 00:00:01 LabSZ sshd[3]: Connection closed by 10.0.0.3 [preauth]",
 ]
-
-
-@pytest.fixture
-def db_conn():
-    """A database connection whose tables live in a fresh, temporary schema.
-
-    Skips the test when TEST_DATABASE_URL is not set (CI sets it). The
-    schema is dropped afterwards, so tests never touch real tables.
-    """
-    url = os.environ.get("TEST_DATABASE_URL")
-    if url is None:
-        pytest.skip("TEST_DATABASE_URL is not set")
-    schema = f"test_{uuid.uuid4().hex[:8]}"
-    with psycopg.connect(url) as conn:
-        conn.execute(f"CREATE SCHEMA {schema}")
-        conn.execute(f"SET search_path TO {schema}")
-        conn.execute(SCHEMA_SQL)
-        conn.commit()
-        yield conn
-        conn.rollback()
-        conn.execute(f"DROP SCHEMA {schema} CASCADE")
-        conn.commit()
 
 
 @pytest.fixture
