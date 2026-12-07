@@ -65,3 +65,37 @@ class AnomalyPage(BaseModel):
     total: int
     page: int
     page_size: int
+    
+
+
+ActionType = Literal["restart_service", "rollback", "other"]
+ActionStatus = Literal["pending", "approved", "rejected", "executed_simulated"]
+
+
+class ActionCreate(BaseModel):
+    action_type: ActionType
+    description: str = Field(min_length=5, max_length=1000)
+
+
+class ActionDecision(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ActionOut(BaseModel):
+    id: int
+    incident_id: int
+    agent_run_id: int | None
+    action_type: ActionType
+    description: str
+    status: ActionStatus
+    decided_by: int | None
+    decided_by_name: str | None
+    decided_at: datetime | None
+    created_at: datetime
+
+
+class ActionPage(BaseModel):
+    items: list[ActionOut]
+    total: int
+    page: int
+    page_size: int
