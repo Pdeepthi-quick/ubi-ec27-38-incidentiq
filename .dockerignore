@@ -1,0 +1,20 @@
+# Files Docker must never copy into an image.
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Big or local-only folders
+.git
+.venv
+data
+node_modules
+**/node_modules
+# Caches
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
