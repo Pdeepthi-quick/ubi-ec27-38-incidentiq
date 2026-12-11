@@ -1,17 +1,64 @@
+# The whole IncidentIQ stack. From a clean clone:
+#   cp .env.example .env      (then edit the passwords)
+#   docker compose up --build
+# db: PostgreSQL + pgvector. pipeline: downloads the logs, builds
+# Bronze/Silver/Gold, finds anomalies, loads them and creates incidents,
+# then stops. api: the FastAPI backend on http://localhost:8000/docs
+#
+# Inside Docker the services reach the database by its service name "db",
+# so POSTGRES_HOST and POSTGRES_PORT are set here and override .env.
+
 services:
   db:
-    image: pgvector/pgvector:pg17          # PostgreSQL 17 with pgvector built in
-    env_file: .env                         # reads POSTGRES_USER, PASSWORD, DB
+    image: pgvector/pgvector:pg17
+    env_file: .env
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"      # laptop port : container port
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data    # keeps data when the container stops
-      - ./infra/db/init:/docker-entrypoint-initdb.d:ro   # runs our SQL on first start
-    healthcheck:                           # Docker checks the DB is ready
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h localhost checks the real server over TCP, not the temporary one
+      # PostgreSQL runs while it creates the tables on the very first start.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: pipelines/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - pipeline_data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
       timeout: 5s
       retries: 10
 
 volumes:
   pgdata:
+  pipeline_data:
