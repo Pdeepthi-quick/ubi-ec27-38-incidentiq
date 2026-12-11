@@ -99,3 +99,40 @@ class ActionPage(BaseModel):
     total: int
     page: int
     page_size: int
+    
+
+
+
+class NoiseReduction(BaseModel):
+    log_lines: int
+    minute_counts: int
+    anomaly_windows: int
+    incidents: int
+
+
+class DashboardSummary(BaseModel):
+    incidents_total: int
+    open_incidents: int
+    by_status: dict[Status, int]
+    by_severity: dict[Severity, int]
+    by_service: dict[Service, int]
+    pending_actions: int
+    mttr_minutes: float | None
+    noise_reduction: NoiseReduction
+
+
+class ErrorRatePoint(BaseModel):
+    bucket_start: datetime
+    total_lines: int
+    warn_error_lines: int
+    error_rate: float
+
+
+class QualityCheck(BaseModel):
+    service: Service
+    run_id: str
+    check_name: str
+    metric_value: float
+    threshold: float
+    passed: bool
+    checked_at: datetime
