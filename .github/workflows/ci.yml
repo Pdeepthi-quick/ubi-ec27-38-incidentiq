@@ -39,3 +39,23 @@ jobs:
 
       - name: Run tests with coverage (fail if below 60%)
         run: pytest --cov=backend/app --cov-report=term-missing --cov-fail-under=60
+
+  docker:
+    # Builds both images and checks the API starts in Docker (AC-07).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Use the example settings
+        run: cp .env.example .env
+      - name: Build the images
+        run: docker compose build
+      - name: Start the database and the API
+        run: docker compose up -d --wait db api
+      - name: Check the API answers
+        run: curl --fail http://localhost:8000/health
+      - name: Show the logs if a step failed
+        if: failure()
+        run: docker compose logs
+      - name: Stop and clean up
+        if: always()
+        run: docker compose down -v
