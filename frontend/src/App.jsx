@@ -4,7 +4,9 @@
 import { NavLink, Navigate, Route, Routes } from "react-router";
 
 import { useAuth } from "./auth.jsx";
+import Approvals from "./pages/Approvals.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import IncidentDetail from "./pages/IncidentDetail.jsx";
 import Incidents from "./pages/Incidents.jsx";
 import Login from "./pages/Login.jsx";
 
@@ -23,6 +25,7 @@ export default function App() {
             Dashboard
           </NavLink>
           <NavLink to="/incidents">Incidents</NavLink>
+          <NavLink to="/approvals">Approvals</NavLink>
         </nav>
         <span className="who">
           {user.username} <span className="role">{user.role}</span>
@@ -35,6 +38,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/incidents" element={<Incidents />} />
+          <Route path="/incidents/:id" element={<IncidentDetail />} />
+          <Route path="/approvals" element={<Approvals />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
