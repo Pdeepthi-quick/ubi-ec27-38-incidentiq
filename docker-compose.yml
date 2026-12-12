@@ -5,7 +5,9 @@
 # Bronze/Silver/Gold, finds anomalies, loads them and creates incidents,
 # then stops. api: the FastAPI backend on http://localhost:8000/docs
 # frontend: the React app on http://localhost:8080 (nginx forwards /api/
-# to the api service).
+# to the api service). ollama: the local AI models (no paid key); models:
+# downloads them once; ingest: chunks and embeds the knowledge corpus.
+# For an NVIDIA GPU, add: -f docker-compose.gpu.yml
 #
 # Inside Docker the services reach the database by its service name "db",
 # so POSTGRES_HOST and POSTGRES_PORT are set here and override .env.
@@ -50,6 +52,7 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      OLLAMA_URL: http://ollama:11434
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -76,6 +79,58 @@ services:
       timeout: 5s
       retries: 5
 
+  ollama:
+    # Serves the chat and embedding models over HTTP on port 11434.
+    image: ollama/ollama:latest
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  models:
+    # Downloads the two models once (about 2.2 GB). Later runs find them in
+    # the ollama_models volume and finish at once.
+    image: ollama/ollama:latest
+    env_file: .env
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint:
+      - /bin/sh
+      - -c
+      - ollama pull "$${OLLAMA_EMBED_MODEL:-nomic-embed-text}" && ollama pull "$${OLLAMA_CHAT_MODEL:-qwen2.5:3b}"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+  ingest:
+    # Chunks and embeds the runbooks and postmortems, then stops. Running it
+    # again only embeds documents that changed.
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      OLLAMA_URL: http://ollama:11434
+      KNOWLEDGE_DIR: /knowledge
+    volumes:
+      - ./knowledge:/knowledge:ro
+    command: ["python", "-m", "app.rag.ingest"]
+    depends_on:
+      db:
+        condition: service_healthy
+      models:
+        condition: service_completed_successfully
+    restart: "no"
+
 volumes:
   pgdata:
   pipeline_data:
+  ollama_models:
