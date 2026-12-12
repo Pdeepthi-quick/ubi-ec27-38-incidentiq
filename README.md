@@ -48,6 +48,7 @@ IncidentIQ helps in three ways:
 | Incidents created | **79** (HDFS 19, SSH 60) |
 | Incidents by severity | P1: 9 · P2: 9 · P3: 2 · P4: 59 |
 | Anomaly detection on labelled HDFS data | precision **0.893**, recall **1.000** |
+| Same detector on held-out blocks (5 random splits) | precision 0.890–0.896, recall 1.000 |
 | MTTR (mean time to recovery, measured on the log timeline) | 8.2 minutes |
 | Dashboard API response time on the full data | 89.6 ms (limit: 2 s) |
 
@@ -88,7 +89,7 @@ The **medallion architecture** moves data through three layers, each cleaner and
 
 **Detector B** flags a block if it contains a template seen in fewer than **1%** of blocks, or is missing a template seen in at least **98%** of blocks. It learns "rare" and "common" from the data. The HDFS labels are used only to measure the result.
 
-**Evaluation on the HDFS labels (AC-02):** precision 0.893 (16,838 true positives, 2,010 false positives) and recall 1.000 (0 missed). Results stay the same for any "common" share from 95% to 98% and any "rare" share from 1% to 2%.
+**Evaluation on the HDFS labels (AC-02):** precision 0.893 (16,838 true positives, 2,010 false positives) and recall 1.000 (0 missed). Results stay the same for any "common" share from 95% to 98% and any "rare" share from 1% to 2%. A **held-out test** rules out overfitting: choosing the setting on one random half of the blocks and measuring it on the other half gives precision 0.890–0.896 and recall 1.000 on all 5 random splits (`python3 -m pipelines.holdout_evaluation`).
 
 **From windows to incidents:** windows of the same service that start within 30 minutes of each other become one incident. Severity: **P1** = a warning template with score ≥ 200, **P2** = a warning template below 200, **P3** = only INFO templates with score ≥ 200, **P4** = only INFO templates below 200.
 
@@ -197,7 +198,7 @@ pytest -q
 | ID | Criterion | Evidence |
 | --- | --- | --- |
 | AC-01 | Parsing covers more than 95% of lines | Parse rate 100%, template coverage 100% (data-quality checks, `GET /data-quality`) |
-| AC-02 | Precision and recall on HDFS labels, recall ≥ 0.6 | Precision 0.893, recall 1.000 (`python3 -m pipelines.evaluate_anomalies`) |
+| AC-02 | Precision and recall on HDFS labels, recall ≥ 0.6 | Precision 0.893, recall 1.000 (`python3 -m pipelines.evaluate_anomalies`); held-out test over 5 random splits: precision 0.890–0.896, recall 1.000 (`python3 -m pipelines.holdout_evaluation`) |
 | AC-04 | 403 for non-approvers; every approved action audited | `tests/backend/test_actions.py`: engineer gets 403; a query finds 0 approved actions without an audit record |
 | AC-05 | Dashboard in under 2 seconds | `GET /dashboard/summary`: 89.6 ms on the full data, from the API's own JSON request log |
 | AC-06 | Running twice keeps Gold row counts, 0 duplicates | Two runs: HDFS 14,769 and SSH 79,429 Gold rows both times, 0 duplicate keys; the database load and incident creation are idempotent too |
@@ -222,7 +223,7 @@ AC-03, AC-12 and AC-13 (cited diagnosis, RAG evaluation, agent trace) come with 
 
 **Limitations**
 
-- Detector B's settings were chosen while looking at the same labels it is measured on. The stable results from 95% to 98% show it is not luck, but a held-out test would be stricter.
+- Detector B was first tuned on the same labels it is measured on. A held-out test (choose the setting on one random half of the blocks, measure it on the other half, 5 random splits) gives the same result, precision 0.890–0.896 and recall 1.000, so it is not overfitting. It is still one dataset: on other systems the 1% and 98% may need tuning again.
 - Detector A has many false alarms on bursty HDFS traffic (block precision 0.029): busy is not the same as broken. It is used for timing and SSH, not to judge HDFS blocks.
 - Detector B needs block IDs, so it works only for HDFS. SSH relies on Detector A, and SSH has no labels to measure against.
 - The SSH log has gaps (nothing on 24, 25, 27 and 28 Dec, and almost nothing on 26 Dec). Problems during a gap cannot be detected.
