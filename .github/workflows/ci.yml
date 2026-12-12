@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest          # a fresh Ubuntu machine from GitHub
     services:
       postgres:                     # a throwaway database just for the tests
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_HOST_AUTH_METHOD: trust   # test-only database: no password
         ports:

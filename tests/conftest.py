@@ -14,7 +14,12 @@ import pytest
 # Test-only values. The real ones live in .env, which is never committed.
 os.environ.setdefault("JWT_SECRET", "test-only-secret-not-used-anywhere-else")
 
-SCHEMA_SQL = Path("infra/db/init/002_schema.sql").read_text()
+# The same SQL the database runs on its first start (except 001, which
+# creates the pgvector extension once for the whole database).
+SCHEMA_SQL = "\n".join(
+    Path(f"infra/db/init/{name}").read_text()
+    for name in ("002_schema.sql", "003_document_chunks.sql")
+)
 
 
 @pytest.fixture
@@ -29,8 +34,10 @@ def db_conn():
         pytest.skip("TEST_DATABASE_URL is not set")
     schema = f"test_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(url) as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         conn.execute(f"CREATE SCHEMA {schema}")
-        conn.execute(f"SET search_path TO {schema}")
+        # public stays on the path, because the vector type lives there.
+        conn.execute(f"SET search_path TO {schema}, public")
         conn.execute(SCHEMA_SQL)
         conn.commit()
         yield conn
