@@ -115,15 +115,16 @@ cp .env.example .env          # then open .env and change every password and the
 docker compose up --build
 ```
 
-This starts three services:
+This starts four services:
 
 | Service | What it does |
 | --- | --- |
 | `db` | PostgreSQL + pgvector. Creates the tables on its first start. |
 | `pipeline` | A job that runs once: downloads the logs, builds Bronze → Silver → Gold, finds anomalies, loads everything into the database and creates incidents, then stops. Running it again is safe. |
 | `api` | Creates the two demo users, then serves the API. |
+| `frontend` | The React app, served by nginx on http://localhost:8080. nginx forwards `/api/...` to the API. |
 
-Open **http://localhost:8000/docs**, click **Authorize**, and log in as `engineer` (or `manager` for the approver role), using the passwords you set in `.env` (`SEED_ENGINEER_PASSWORD`, `SEED_APPROVER_PASSWORD`).
+Open **http://localhost:8080** and log in as `engineer` (or `manager` for the approver role), using the passwords you set in `.env` (`SEED_ENGINEER_PASSWORD`, `SEED_APPROVER_PASSWORD`). The API documentation (Swagger) is at **http://localhost:8000/docs**.
 
 The API is ready within a minute. Incidents appear when the `pipeline` job finishes. The first run downloads the logs, so it takes longer.
 
