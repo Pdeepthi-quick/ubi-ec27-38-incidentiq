@@ -4,6 +4,8 @@
 # db: PostgreSQL + pgvector. pipeline: downloads the logs, builds
 # Bronze/Silver/Gold, finds anomalies, loads them and creates incidents,
 # then stops. api: the FastAPI backend on http://localhost:8000/docs
+# frontend: the React app on http://localhost:8080 (nginx forwards /api/
+# to the api service).
 #
 # Inside Docker the services reach the database by its service name "db",
 # so POSTGRES_HOST and POSTGRES_PORT are set here and override .env.
@@ -58,6 +60,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pgdata:

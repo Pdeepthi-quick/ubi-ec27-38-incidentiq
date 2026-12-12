@@ -41,7 +41,7 @@ jobs:
         run: pytest --cov=backend/app --cov-report=term-missing --cov-fail-under=60
 
   docker:
-    # Builds both images and checks the API starts in Docker (AC-07).
+    # Builds all images and checks a clean start, like a reviewer (AC-07).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -49,10 +49,14 @@ jobs:
         run: cp .env.example .env
       - name: Build the images
         run: docker compose build
-      - name: Start the database and the API
-        run: docker compose up -d --wait db api
+      - name: Start the database, the API and the frontend
+        run: docker compose up -d --wait db api frontend
       - name: Check the API answers
         run: curl --fail http://localhost:8000/health
+      - name: Check the frontend and its /api forwarding
+        run: |
+          curl --fail http://localhost:8080/
+          curl --fail http://localhost:8080/api/health
       - name: Show the logs if a step failed
         if: failure()
         run: docker compose logs
