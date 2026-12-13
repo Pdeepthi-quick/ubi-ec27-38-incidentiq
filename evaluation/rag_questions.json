@@ -1,0 +1,137 @@
+{
+  "description": "Evaluation set for the IncidentIQ RAG assistant (AC-12). Answerable questions list the documents that hold the answer (any one counts) and keywords a correct answer contains (any one counts). Unanswerable questions must be declined with 'Not found in the available sources.'",
+  "questions": [
+    {
+      "id": "Q01",
+      "question": "How do I find which addresses are behind an SSH brute-force attack?",
+      "answerable": true,
+      "expected_docs": ["RB-05"],
+      "keywords": ["grep", "count", "per source address", "uniq"]
+    },
+    {
+      "id": "Q02",
+      "question": "What should I check when DataNodes log Broken pipe exceptions?",
+      "answerable": true,
+      "expected_docs": ["RB-01", "PM-008", "PM-004"],
+      "keywords": ["disk", "network", "garbage", "heap", "switch"]
+    },
+    {
+      "id": "Q03",
+      "question": "What caused the missing blocks after two DataNodes restarted together?",
+      "answerable": true,
+      "expected_docs": ["PM-002"],
+      "keywords": ["restart script", "parallel", "replication factor 2", "same rack", "two"]
+    },
+    {
+      "id": "Q04",
+      "question": "How can HDFS files be restored after they were deleted by mistake?",
+      "answerable": true,
+      "expected_docs": ["RB-03", "PM-006"],
+      "keywords": ["trash", "backup"]
+    },
+    {
+      "id": "Q05",
+      "question": "Is a burst of Received block and PacketResponder messages without any warnings a failure?",
+      "answerable": true,
+      "expected_docs": ["RB-04", "PM-003", "PM-009"],
+      "keywords": ["expected", "job", "busy", "not a failure", "load", "balancer"]
+    },
+    {
+      "id": "Q06",
+      "question": "What does POSSIBLE BREAK-IN ATTEMPT in the SSH log mean?",
+      "answerable": true,
+      "expected_docs": ["RB-06", "PM-018"],
+      "keywords": ["dns", "lookup", "ptr"]
+    },
+    {
+      "id": "Q07",
+      "question": "Why did HDFS replication stall and time out in April 2026?",
+      "answerable": true,
+      "expected_docs": ["PM-007"],
+      "keywords": ["full", "95%", "capacity", "space"]
+    },
+    {
+      "id": "Q08",
+      "question": "What should I do if an SSH login succeeded from an attacking address?",
+      "answerable": true,
+      "expected_docs": ["RB-05", "PM-014"],
+      "keywords": ["security team", "escalate", "compromise", "p1", "lock", "isolate"]
+    },
+    {
+      "id": "Q09",
+      "question": "How can SSH brute-force attacks be prevented in the long term?",
+      "answerable": true,
+      "expected_docs": ["RB-05", "PM-013", "PM-017"],
+      "keywords": ["passwordauthentication", "key", "fail2ban", "root login", "permitrootlogin"]
+    },
+    {
+      "id": "Q10",
+      "question": "What does 'does not belong to any file' mean after a NameNode failover?",
+      "answerable": true,
+      "expected_docs": ["PM-010", "RB-02"],
+      "keywords": ["stale", "block report", "orphan", "no data", "behind"]
+    },
+    {
+      "id": "Q11",
+      "question": "Which alert would catch a logging gap early?",
+      "answerable": true,
+      "expected_docs": ["RB-07", "PM-011", "PM-019"],
+      "keywords": ["15 minutes", "no logs", "sends no logs"]
+    },
+    {
+      "id": "Q12",
+      "question": "What caused the JSch Auth fail errors from the backup script?",
+      "answerable": true,
+      "expected_docs": ["PM-016", "RB-06"],
+      "keywords": ["key", "rotat", "credential"]
+    },
+    {
+      "id": "Q13",
+      "question": "What happened when a configuration rollout set the HDFS replication factor to 1?",
+      "answerable": true,
+      "expected_docs": ["PM-012"],
+      "keywords": ["roll", "single", "one copy", "one replica", "template"]
+    },
+    {
+      "id": "Q14",
+      "question": "Which IncidentIQ action type should I use to restart an overloaded DataNode?",
+      "answerable": true,
+      "expected_docs": ["RB-01", "PM-008"],
+      "keywords": ["restart_service", "restart service"]
+    },
+    {
+      "id": "Q15",
+      "question": "Why did the planned staging clean-up job still cause an incident?",
+      "answerable": true,
+      "expected_docs": ["PM-005"],
+      "keywords": ["namenode", "load", "batch", "900", "overload"]
+    },
+    {
+      "id": "Q16",
+      "question": "What caused the connection resets between rack 3 and rack 5?",
+      "answerable": true,
+      "expected_docs": ["PM-004"],
+      "keywords": ["cable", "switch", "port", "flap"]
+    },
+    {
+      "id": "U01",
+      "question": "What is the capital of France?",
+      "answerable": false
+    },
+    {
+      "id": "U02",
+      "question": "How do I reset a forgotten Windows administrator password?",
+      "answerable": false
+    },
+    {
+      "id": "U03",
+      "question": "What was the company's revenue last quarter?",
+      "answerable": false
+    },
+    {
+      "id": "U04",
+      "question": "How do I configure Kafka consumer group offsets?",
+      "answerable": false
+    }
+  ]
+}
