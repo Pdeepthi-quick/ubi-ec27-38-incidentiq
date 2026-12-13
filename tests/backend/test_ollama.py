@@ -34,3 +34,27 @@ def test_an_unreachable_server_gives_a_clear_error(monkeypatch):
 
     with pytest.raises(ollama.OllamaError, match="Cannot reach Ollama"):
         ollama.post("/api/embed", {}, timeout=2)
+
+
+def test_chat_returns_the_reply_text(monkeypatch):
+    sent = {}
+
+    def fake_post(path, payload, timeout=120):
+        sent.update(path=path, payload=payload)
+        return {"message": {"role": "assistant", "content": "  An answer [1].  "}}
+
+    monkeypatch.setattr(ollama, "post", fake_post)
+
+    reply = ollama.chat([{"role": "user", "content": "Question?"}])
+
+    assert reply == "An answer [1]."
+    assert sent["path"] == "/api/chat"
+    assert sent["payload"]["options"]["temperature"] == 0
+    assert sent["payload"]["stream"] is False
+
+
+def test_a_chat_reply_without_a_message_is_an_error(monkeypatch):
+    monkeypatch.setattr(ollama, "post", lambda *args, **kwargs: {})
+
+    with pytest.raises(ollama.OllamaError):
+        ollama.chat([{"role": "user", "content": "Question?"}])

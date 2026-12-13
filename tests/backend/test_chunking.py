@@ -90,3 +90,9 @@ def test_the_real_corpus_is_chunked_by_section():
     assert {c.doc_type for c in chunks} == {"runbook", "postmortem"}
     assert all(len(c.content) < MAX_CHARS + 200 for c in chunks)
     assert any(c.doc_id == "RB-05" and c.section == "Diagnose" for c in chunks)
+
+
+def test_a_quote_only_overview_is_left_out():
+    body = "# Title\n\n> Synthetic postmortem.\n\n## Summary\n\nText."
+
+    assert split_sections(body) == [("Summary", "Text.")]
