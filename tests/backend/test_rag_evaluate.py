@@ -1,6 +1,13 @@
 """Tests for judging and summarising the RAG evaluation (no model needed)."""
 
-from app.rag.evaluate import judge, report, summarise
+from app.rag.evaluate import (
+    EVALUATION_DIR,
+    judge,
+    output_path,
+    parse_args,
+    report,
+    summarise,
+)
 
 ANSWERABLE = {
     "id": "Q01",
@@ -120,3 +127,27 @@ def test_a_model_that_recovers_gives_a_normal_answer(monkeypatch):
     monkeypatch.setattr(evaluate.time, "sleep", lambda seconds: None)
 
     assert evaluate.ask_with_retry(None, "Q?")["found"] is True
+
+
+def test_the_report_goes_to_rag_results_by_default():
+    args = parse_args([])
+
+    assert output_path(args.output) == EVALUATION_DIR / "rag_results.md"
+
+
+def test_another_output_name_stays_inside_the_evaluation_folder():
+    args = parse_args(["--output", "../../etc/rag_results_7b.md"])
+
+    assert output_path(args.output) == EVALUATION_DIR / "rag_results_7b.md"
+
+
+def test_the_report_shows_the_command_with_the_output_name():
+    rows = [
+        judge(
+            ANSWERABLE,
+            reply("Count failures with grep [1].", cited=["RB-05"], sources=["RB-05"]),
+        )
+    ]
+    text = report(rows, summarise(rows), "rag_results_7b.md")
+
+    assert "python -m app.rag.evaluate --output rag_results_7b.md" in text
