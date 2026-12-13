@@ -20,13 +20,19 @@ from app.rag.retrieval import search
 
 NOT_FOUND = "Not found in the available sources."
 
+# The chunks were already chosen because they are close to the question
+# (similarity >= 0.6), so the model is told they usually hold the answer.
+# Without that line, the 3B model said "not found" too often (4 of 16
+# answerable questions in the first evaluation).
 SYSTEM_PROMPT = f"""You are the IncidentIQ assistant for IT incidents.
+You get numbered sources from runbooks and postmortems. They were chosen because
+they match the question, so they usually contain the answer.
 Rules:
-1. Answer in 2 to 5 full sentences, or a short list, using ONLY facts from the numbered sources.
+1. Answer in 2 to 5 full sentences, or a short list, using the facts in the sources.
 2. After each sentence, put the number of its source in square brackets.
    Example: Block the top source addresses at the firewall [2].
-3. If the sources do not contain the answer, reply exactly: {NOT_FOUND}
-4. Never use outside knowledge."""
+3. Use only facts from the sources. Never add outside knowledge.
+4. Only if no source is about the question at all, reply exactly: {NOT_FOUND}"""
 
 RETRY_PROMPT = "Your answer had no text. Answer again in full sentences, with the source numbers in brackets."
 
