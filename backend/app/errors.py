@@ -30,6 +30,7 @@ ERROR_CODES = {
     409: "conflict",
     422: "validation_error",
     500: "internal_error",
+    503: "service_unavailable",
 }
 
 

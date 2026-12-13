@@ -3,7 +3,7 @@
 Strategy: one chunk per "## " section. Each section of our documents is
 one complete idea (Symptoms, Diagnose, Root cause ...), so keeping it
 whole keeps its meaning together, and the citation can name the exact
-section ("RB-05 > Diagnose"). Our 236 chunks are 116 to 574 characters
+section ("RB-05 > Diagnose"). Our 216 chunks are 116 to 574 characters
 (about 30 to 150 tokens). A longer section, if one is ever added, is split
 at blank lines into pieces of at most MAX_CHARS, so no chunk becomes too
 long to match precisely.
@@ -51,6 +51,7 @@ def split_sections(body: str) -> list[tuple[str, str]]:
     """Return (section name, section text) for every '## ' heading.
 
     Text before the first '## ' (after the '# ' title) becomes "Overview".
+    Empty sections and quote-only notes are left out.
     """
     sections = []
     name, lines = "Overview", []
@@ -63,7 +64,13 @@ def split_sections(body: str) -> list[tuple[str, str]]:
         else:
             lines.append(line)
     sections.append((name, "\n".join(lines).strip()))
-    return [(name, text) for name, text in sections if text]
+    return [(name, text) for name, text in sections if text and not is_note(text)]
+
+
+def is_note(text: str) -> bool:
+    """True for a section made only of "> " quote lines, such as the
+    "Synthetic postmortem" note: it says nothing useful to search for."""
+    return all(line.startswith(">") for line in text.splitlines())
 
 
 def split_long(text: str, max_chars: int = MAX_CHARS) -> list[str]:

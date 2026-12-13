@@ -1,4 +1,4 @@
-"""A small client for the local Ollama server (embeddings now, chat later).
+"""A small client for the local Ollama server: embeddings and chat.
 
 It uses only the Python standard library (urllib), so the API image needs
 no extra package to talk to Ollama.
@@ -8,7 +8,7 @@ import json
 import urllib.error
 import urllib.request
 
-from app.config import OLLAMA_EMBED_MODEL, OLLAMA_URL
+from app.config import OLLAMA_CHAT_MODEL, OLLAMA_EMBED_MODEL, OLLAMA_URL
 
 
 class OllamaError(Exception):
@@ -40,3 +40,25 @@ def embed(texts: list[str]) -> list[list[float]]:
     if not embeddings or len(embeddings) != len(texts):
         raise OllamaError("Ollama returned no embeddings")
     return embeddings
+
+
+def chat(messages: list[dict]) -> str:
+    """Ask the chat model; return its reply text.
+
+    temperature 0 makes the answer as repeatable as possible, which the
+    evaluation needs. num_ctx is the context window in tokens: enough for
+    the question plus five retrieved chunks.
+    """
+    reply = post(
+        "/api/chat",
+        {
+            "model": OLLAMA_CHAT_MODEL,
+            "messages": messages,
+            "stream": False,
+            "options": {"temperature": 0, "num_ctx": 4096},
+        },
+    )
+    content = reply.get("message", {}).get("content")
+    if content is None:
+        raise OllamaError("Ollama returned no message")
+    return content.strip()

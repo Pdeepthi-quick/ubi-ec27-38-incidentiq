@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from app.errors import register_error_handlers
 from app.logging_config import setup_logging
 from app.middleware import request_context
-from app.routers import actions, anomalies, auth, dashboard, incidents
+from app.routers import actions, anomalies, auth, dashboard, incidents, rag
 
 setup_logging()
 
@@ -18,6 +18,7 @@ app.include_router(incidents.router)
 app.include_router(anomalies.router)
 app.include_router(actions.router)
 app.include_router(dashboard.router)
+app.include_router(rag.router)
 
 
 @app.get("/health")
