@@ -11,11 +11,20 @@ and judges the reply:
   "Not found in the available sources."
 
 It prints the scores and writes evaluation/rag_results.md for the runbook.
+--output picks another file name, so a run with a different model does not
+overwrite the main results.
 
-Run (Ollama and the database running, corpus ingested):
-  cd backend && python3 -m app.rag.evaluate
+Run inside Docker (the Ollama on the host may not have the models):
+  docker compose run --rm --build -v "$PWD/evaluation:/evaluation" \
+    ingest python -m app.rag.evaluate
+
+Try another chat model without changing any code:
+  docker compose run --rm --build -e OLLAMA_CHAT_MODEL=qwen2.5:7b \
+    -v "$PWD/evaluation:/evaluation" \
+    ingest python -m app.rag.evaluate --output rag_results_7b.md
 """
 
+import argparse
 import json
 import time
 from datetime import UTC, datetime
@@ -27,6 +36,26 @@ from app.rag import answer as rag
 from app.rag.ollama import OllamaError
 
 EVALUATION_DIR = Path(__file__).resolve().parents[3] / "evaluation"
+DEFAULT_OUTPUT = "rag_results.md"
+
+
+def output_path(name: str) -> Path:
+    """Where to write the report: always a file inside evaluation/.
+
+    Only the file name is kept, so "--output ../x.md" cannot write
+    outside the folder.
+    """
+    return EVALUATION_DIR / Path(name).name
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Evaluate the RAG assistant.")
+    parser.add_argument(
+        "--output",
+        default=DEFAULT_OUTPUT,
+        help=f"file name inside evaluation/ (default {DEFAULT_OUTPUT})",
+    )
+    return parser.parse_args(argv)
 
 
 def judge(question: dict, result: dict) -> dict:
@@ -101,8 +130,11 @@ def summarise(rows: list[dict]) -> dict:
     }
 
 
-def report(rows: list[dict], summary: dict) -> str:
+def report(rows: list[dict], summary: dict, output: str = DEFAULT_OUTPUT) -> str:
     """The results as Markdown, ready for the runbook."""
+    command = "python -m app.rag.evaluate"
+    if output != DEFAULT_OUTPUT:
+        command += f" --output {output}"
     lines = [
         "# RAG evaluation results",
         "",
@@ -113,7 +145,7 @@ def report(rows: list[dict], summary: dict) -> str:
         ),
         (
             "Questions: evaluation/rag_questions.json."
-            " Command: cd backend && python3 -m app.rag.evaluate"
+            f" Command (inside the ingest container): {command}"
         ),
         "",
         "| Measure | Result |",
@@ -154,7 +186,9 @@ def report(rows: list[dict], summary: dict) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    target = output_path(args.output)
     questions = json.loads((EVALUATION_DIR / "rag_questions.json").read_text())
     rows = []
     with connect() as conn:
@@ -164,13 +198,13 @@ def main() -> None:
             verdict = "ok" if row["correct"] else f"WRONG ({row['reason']})"
             print(f"{row['id']}: {verdict} [{row['duration_ms'] / 1000:.1f} s]")
     summary = summarise(rows)
-    (EVALUATION_DIR / "rag_results.md").write_text(report(rows, summary) + "\n")
+    target.write_text(report(rows, summary, target.name) + "\n")
     print(
         f"\nRetrieval hit rate {summary['retrieval_hit_rate']:.0%},"
         f" answer correctness {summary['answer_correctness']:.0%},"
         f" unanswerable declined {summary['unanswerable_declined']}"
         f" of {summary['unanswerable']}."
-        f"\nWrote {EVALUATION_DIR / 'rag_results.md'}"
+        f"\nWrote {target}"
     )
 
 
