@@ -1,0 +1,5 @@
+ollama-1  | [GIN] 2026/12/14 - 15:58:23 | 500 |     2m0s |      172.18.0.4 | POST     "/api/chat"
+ollama-1  | [GIN] 2026/12/14 - 16:00:26 | 500 |     2m0s |      172.18.0.4 | POST     "/api/chat"
+ollama-1  | [GIN] 2026/12/14 - 16:02:58 | 500 |     2m0s |      172.18.0.4 | POST     "/api/chat"
+ollama-1  | [GIN] 2026/12/14 - 16:05:01 | 500 |     2m0s |      172.18.0.4 | POST     "/api/chat"
+ollama-1  | [GIN] 2026/12/14 - 16:07:35 | 500 |     2m0s |      172.18.0.4 | POST     "/api/chat"
