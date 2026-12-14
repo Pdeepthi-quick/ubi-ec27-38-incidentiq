@@ -42,23 +42,47 @@ def embed(texts: list[str]) -> list[list[float]]:
     return embeddings
 
 
-def chat(messages: list[dict]) -> str:
-    """Ask the chat model; return its reply text.
+def chat_message(
+    messages: list[dict],
+    tools: list[dict] | None = None,
+    response_format: dict | None = None,
+    max_tokens: int = 512,
+) -> dict:
+    """Ask the chat model; return its whole reply message.
 
-    temperature 0 makes the answer as repeatable as possible, which the
-    evaluation needs. num_ctx is the context window in tokens: enough for
-    the question plus five retrieved chunks.
+    tools: functions the model may ask to call (the Diagnosis Agent's tools).
+    The reply then has "tool_calls" instead of, or as well as, "content".
+    response_format: a JSON schema the reply must follow. Ollama limits the
+    model to text that fits the schema, so the reply is always valid JSON.
+
+    temperature 0 makes replies as repeatable as possible, which the
+    evaluations need. num_ctx is the context window in tokens: enough for
+    the question plus the retrieved chunks or the agent's tool results.
+    num_predict caps the reply at max_tokens. Without it, a small model
+    that starts repeating itself (for example endless spaces inside a JSON
+    reply) keeps going until the request times out; with temperature 0 the
+    same prompt then times out every time. A capped reply comes back in
+    seconds, and the agent can retry it.
     """
-    reply = post(
-        "/api/chat",
-        {
-            "model": OLLAMA_CHAT_MODEL,
-            "messages": messages,
-            "stream": False,
-            "options": {"temperature": 0, "num_ctx": 4096},
-        },
-    )
-    content = reply.get("message", {}).get("content")
+    payload = {
+        "model": OLLAMA_CHAT_MODEL,
+        "messages": messages,
+        "stream": False,
+        "options": {"temperature": 0, "num_ctx": 4096, "num_predict": max_tokens},
+    }
+    if tools:
+        payload["tools"] = tools
+    if response_format:
+        payload["format"] = response_format
+    message = post("/api/chat", payload).get("message")
+    if not isinstance(message, dict):
+        raise OllamaError("Ollama returned no message")
+    return message
+
+
+def chat(messages: list[dict]) -> str:
+    """Ask the chat model; return only its reply text."""
+    content = chat_message(messages).get("content")
     if content is None:
         raise OllamaError("Ollama returned no message")
     return content.strip()
