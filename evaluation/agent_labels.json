@@ -1,0 +1,337 @@
+[
+  {
+    "title": "SSH: unusual activity in 'error: Received disconnect from <*>: <*>: <*> <*> <*> <*>...'",
+    "service": "ssh",
+    "incidents": 24,
+    "example_incident": 20,
+    "strongest_templates": [
+      "[INFO] error: Received disconnect from <*>: <*>: <*> <*> <*> <*> <*> <*> [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "Clients disconnecting before login ([preauth]), with no failed passwords: RB-06 Symptoms list preauth disconnects, and its Likely causes name scanners and automated tools. RB-06 Fix names action type other."
+  },
+  {
+    "title": "HDFS: unusual activity in 'BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>'",
+    "service": "hdfs",
+    "incidents": 16,
+    "example_incident": 1,
+    "strongest_templates": [
+      "[INFO] BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>",
+      "[INFO] Deleting block <*> file <*>",
+      "[INFO] <*> Served block <*> to <*>"
+    ],
+    "expected_runbooks": [
+      "RB-03"
+    ],
+    "expected_action_types": [
+      "rollback",
+      "other"
+    ],
+    "reason": "RB-03 Symptoms list both top templates word for word. Its Fix names rollback (undo the change that deleted data); stopping the job, restoring from trash, or closing a planned clean-up are other. Restarting HDFS would not help."
+  },
+  {
+    "title": "SSH: unusual activity in 'error: Received disconnect from <*>: <*>: com.jcraft.jsch...'",
+    "service": "ssh",
+    "incidents": 4,
+    "example_incident": 38,
+    "strongest_templates": [
+      "[INFO] error: Received disconnect from <*>: <*>: com.jcraft.jsch.JSchException: timeout in waiting for rekeying process. [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A Java JSch client failing before login. RB-06 Symptoms list a JSch disconnect and its Likely causes name JSch based scripts; its Fix (fix the tool's credentials) is action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>: <*> <*> <*> <*> <*> <*>'",
+    "service": "ssh",
+    "incidents": 4,
+    "example_incident": 47,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>: <*> <*> <*> <*> <*> <*>"
+    ],
+    "expected_runbooks": [
+      "none"
+    ],
+    "expected_action_types": [],
+    "reason": "No [preauth]: these are sessions ending after a successful login, not scanners. No runbook covers a spike of normal logouts, so RB-06 would be a guess."
+  },
+  {
+    "title": "HDFS: unusual activity in '<*> Served block <*> to <*>'",
+    "service": "hdfs",
+    "incidents": 3,
+    "example_incident": 3,
+    "strongest_templates": [
+      "[INFO] <*> Served block <*> to <*>",
+      "[WARN] <*>:Got exception while serving <*> to <*>:"
+    ],
+    "expected_runbooks": [
+      "RB-01"
+    ],
+    "expected_action_types": [
+      "restart_service",
+      "other"
+    ],
+    "reason": "The WARN 'Got exception while serving' rises too, and RB-01 Symptoms list it. RB-04 (busy, not broken) does not fit because it says no WARN template rises. RB-01 Fix: restart an overloaded DataNode (restart_service) or decommission, replace a disk, repair the network (other)."
+  },
+  {
+    "title": "SSH: unusual activity in 'Failed password for invalid user from <*> port <*> ssh2'",
+    "service": "ssh",
+    "incidents": 3,
+    "example_incident": 43,
+    "strongest_templates": [
+      "[WARN] Failed password for invalid user from <*> port <*> ssh2"
+    ],
+    "expected_runbooks": [
+      "RB-05"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "RB-05 Symptoms list 'Failed password for invalid user' word for word. Its Mitigate and Fix (block addresses, fail2ban, keys only) are action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'fatal: no hostkey alg [preauth]'",
+    "service": "ssh",
+    "incidents": 3,
+    "example_incident": 26,
+    "strongest_templates": [
+      "[INFO] fatal: no hostkey alg [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A client that cannot agree on a host key algorithm, before login: a protocol error from scanners or old tools, which RB-06 covers. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'fatal: Write failed: Connection reset by peer [preauth]'",
+    "service": "ssh",
+    "incidents": 3,
+    "example_incident": 21,
+    "strongest_templates": [
+      "[INFO] fatal: Write failed: Connection reset by peer [preauth]",
+      "[INFO] error: Received disconnect from <*>: <*>: <*> <*> <*> <*> <*> <*> [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "The client drops the connection before login, together with preauth disconnects: scanner behaviour as in RB-06 Likely causes. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>: disconnect [preauth]'",
+    "service": "ssh",
+    "incidents": 3,
+    "example_incident": 52,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>: disconnect [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A disconnect before login ([preauth]), as in RB-06 Symptoms. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Address <*> maps to <*> but this does not map back to the...'",
+    "service": "ssh",
+    "incidents": 2,
+    "example_incident": 34,
+    "strongest_templates": [
+      "[WARN] Address <*> maps to <*> but this does not map back to the address - POSSIBLE BREAK-IN ATTEMPT!"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A reverse DNS mismatch. RB-06 Symptoms list the reverse mapping warning, and its Likely causes explain that POSSIBLE BREAK-IN ATTEMPT only means the DNS lookup did not match. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Bad protocol version identification <*> from <*> port <*>'",
+    "service": "ssh",
+    "incidents": 2,
+    "example_incident": 39,
+    "strongest_templates": [
+      "[INFO] Bad protocol version identification <*> from <*> port <*>"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "RB-06 Symptoms list 'Bad protocol version identification' word for word. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'error: Received disconnect from <*>: <*>: User request [p...'",
+    "service": "ssh",
+    "incidents": 2,
+    "example_incident": 22,
+    "strongest_templates": [
+      "[INFO] error: Received disconnect from <*>: <*>: User request [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A client closing the connection before login ([preauth]), as in RB-06 Symptoms. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>: <*> <*> <*> [preauth]'",
+    "service": "ssh",
+    "incidents": 2,
+    "example_incident": 37,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>: <*> <*> <*> [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A disconnect before login, the shape of RB-06's 'Received disconnect from <*>: 11: Bye Bye [preauth]'. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Corrupted MAC on input. [preauth]'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 45,
+    "strongest_templates": [
+      "[INFO] Corrupted MAC on input. [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A protocol error before login, typical of clients that do not speak SSH properly: RB-06 (protocol errors). Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Did not receive identification string from <*>'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 30,
+    "strongest_templates": [
+      "[WARN] Did not receive identification string from <*>"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "RB-06 Symptoms list 'Did not receive identification string' word for word. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Disconnecting: Packet corrupt [preauth]'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 23,
+    "strongest_templates": [
+      "[INFO] Bad packet length 1819045217. [preauth]",
+      "[INFO] Disconnecting: Packet corrupt [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "Bad packet length and corrupt packets before login: a client speaking another protocol to port 22, as RB-06 Likely causes say. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>:'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 33,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>:"
+    ],
+    "expected_runbooks": [
+      "none"
+    ],
+    "expected_action_types": [],
+    "reason": "No [preauth] and no reason text: a session ending after login. No runbook covers it."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>: Normal Shutdown, Thank...'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 75,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>: Normal Shutdown, Thank you for playing [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "'Normal Shutdown, Thank you for playing' before login is the goodbye message of a common SSH scanner: RB-06 (scanners). Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Received disconnect from <*>: <*>: [preauth]'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 24,
+    "strongest_templates": [
+      "[INFO] Received disconnect from <*>: <*>: [preauth]"
+    ],
+    "expected_runbooks": [
+      "RB-06"
+    ],
+    "expected_action_types": [
+      "other"
+    ],
+    "reason": "A disconnect before login ([preauth]), as in RB-06 Symptoms. Action type other."
+  },
+  {
+    "title": "SSH: unusual activity in 'Server listening on <*> port <*>'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 59,
+    "strongest_templates": [
+      "[INFO] Server listening on <*> port <*>"
+    ],
+    "expected_runbooks": [
+      "none"
+    ],
+    "expected_action_types": [],
+    "reason": "sshd starting up (a restart or reboot). No runbook covers service restarts."
+  },
+  {
+    "title": "SSH: unusual activity in 'syslogin_perform_logout: logout() returned an error'",
+    "service": "ssh",
+    "incidents": 1,
+    "example_incident": 78,
+    "strongest_templates": [
+      "[INFO] syslogin_perform_logout: logout() returned an error"
+    ],
+    "expected_runbooks": [
+      "none"
+    ],
+    "expected_action_types": [],
+    "reason": "An error writing the logout record (wtmp/utmp). No runbook covers it."
+  }
+]

@@ -25,3 +25,8 @@ RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "5"))
 # 0.6: on our corpus, relevant chunks score 0.73 to 0.86 and an unrelated
 # question ("What is the capital of France?") scores about 0.50.
 RAG_MIN_SIMILARITY = float(os.environ.get("RAG_MIN_SIMILARITY", "0.6"))
+
+# Diagnosis Agent: the most tool calls in one run (the step limit), and the
+# longest a run may take before it stops as "timed_out".
+AGENT_MAX_STEPS = int(os.environ.get("AGENT_MAX_STEPS", "8"))
+AGENT_TIMEOUT_SECONDS = float(os.environ.get("AGENT_TIMEOUT_SECONDS", "150"))

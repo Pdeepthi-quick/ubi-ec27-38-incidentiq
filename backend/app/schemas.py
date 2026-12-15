@@ -5,7 +5,7 @@ FastAPI uses these to check incoming data (wrong types are refused with
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -65,7 +65,6 @@ class AnomalyPage(BaseModel):
     total: int
     page: int
     page_size: int
-    
 
 
 ActionType = Literal["restart_service", "rollback", "other"]
@@ -99,8 +98,33 @@ class ActionPage(BaseModel):
     total: int
     page: int
     page_size: int
-    
 
+
+AgentStatus = Literal["running", "completed", "failed", "timed_out"]
+
+
+class AgentCitation(BaseModel):
+    doc_id: str
+    doc_type: str
+    title: str
+    section: str
+
+
+class AgentRunSummary(BaseModel):
+    id: int
+    incident_id: int
+    requested_by: int
+    status: AgentStatus
+    step_count: int
+    recommendation: str | None
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class AgentRunOut(AgentRunSummary):
+    citations: list[AgentCitation]
+    trace: list[dict[str, Any]]
+    actions: list[ActionOut]
 
 
 class NoiseReduction(BaseModel):
