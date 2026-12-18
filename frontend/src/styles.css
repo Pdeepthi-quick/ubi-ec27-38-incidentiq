@@ -11,7 +11,12 @@
   --p2: #e65100;
   --p3: #b8860b;
   --p4: #546e7a;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -196,10 +201,18 @@ table.list {
   padding: 0.1rem 0.4rem;
 }
 
-.badge.P1 { background: var(--p1); }
-.badge.P2 { background: var(--p2); }
-.badge.P3 { background: var(--p3); }
-.badge.P4 { background: var(--p4); }
+.badge.P1 {
+  background: var(--p1);
+}
+.badge.P2 {
+  background: var(--p2);
+}
+.badge.P3 {
+  background: var(--p3);
+}
+.badge.P4 {
+  background: var(--p4);
+}
 
 /* Forms and buttons */
 input,
@@ -216,7 +229,8 @@ button {
   cursor: pointer;
 }
 
-button[type="submit"] {
+button[type="submit"],
+button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
@@ -307,10 +321,35 @@ a {
   white-space: nowrap;
 }
 
-.status.pending { background: #fff4e5; border-color: #f5c27a; }
-.status.approved { background: #e8f5e9; border-color: #9ccc9f; }
-.status.rejected { background: #fdecea; border-color: #f1a7a1; }
-.status.executed_simulated { background: #e8eefc; border-color: #9fb4ef; }
+.status.pending {
+  background: #fff4e5;
+  border-color: #f5c27a;
+}
+.status.approved {
+  background: #e8f5e9;
+  border-color: #9ccc9f;
+}
+.status.rejected {
+  background: #fdecea;
+  border-color: #f1a7a1;
+}
+.status.executed_simulated {
+  background: #e8eefc;
+  border-color: #9fb4ef;
+}
+.status.completed {
+  background: #e8f5e9;
+  border-color: #9ccc9f;
+}
+.status.failed,
+.status.timed_out {
+  background: #fdecea;
+  border-color: #f1a7a1;
+}
+.status.running {
+  background: #fff4e5;
+  border-color: #f5c27a;
+}
 
 .propose {
   display: flex;
@@ -405,6 +444,229 @@ pre.log {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   font-size: 0.78rem;
   line-height: 1.5;
-  white-space: pre;
-  overflow-x: auto;
+  /* Long log lines wrap inside the box, so they never widen the page. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Diagnosis workspace: incident and runs on the left, conversation right. */
+.workspace {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.workspace aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field select {
+  width: 100%;
+}
+
+.runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.runs button {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.5rem;
+  text-align: left;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.runs button.selected {
+  border-color: var(--accent);
+  background: #eef2fd;
+}
+
+.runs button .muted {
+  flex-basis: 100%;
+}
+
+.bubble {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+}
+
+.bubble p {
+  margin: 0.25rem 0 0;
+}
+
+.bubble.request {
+  background: var(--bg);
+  margin-left: 15%;
+}
+
+.bubble.answer {
+  border: 1px solid var(--border);
+  border-left: 4px solid #2e7d32;
+}
+
+mark.cite {
+  background: #e8eefc;
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 0 0.25rem;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.proposal {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: #fffaf0;
+  border: 1px solid #f5c27a;
+  border-radius: 6px;
+}
+
+.proposal h3 {
+  margin-top: 0;
+}
+
+.trace summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.trace ol {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border-left: 2px solid var(--border);
+}
+
+.step {
+  margin: 0 0 0.6rem;
+  padding-left: 0.75rem;
+}
+
+.step p {
+  margin: 0.2rem 0 0;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.step-title {
+  flex: 1;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.step.tool .kind {
+  background: #e8eefc;
+  color: var(--accent);
+}
+.step.guard .kind {
+  background: #fff4e5;
+  color: #9a5b00;
+}
+.step.stop .kind {
+  background: #fdecea;
+  color: #b42318;
+}
+.step.propose .kind {
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+/* Phones (375 px and up): one column, the top bar wraps, grids stack. */
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .topbar nav {
+    order: 3;
+    flex-basis: 100%;
+    overflow-x: auto;
+    gap: 1rem;
+  }
+
+  .page {
+    padding: 1rem;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .filters,
+  .propose {
+    flex-wrap: wrap;
+  }
+
+  .bubble.request {
+    margin-left: 0;
+  }
+
+  .step-title {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+
+  td,
+  th {
+    padding: 0.4rem;
+  }
+}
+
+/* A link that looks like the main button (e.g. "Diagnose with the agent"). */
+a.button {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
 }

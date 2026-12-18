@@ -92,6 +92,17 @@ export default function IncidentDetail() {
       </section>
 
       <section className="card">
+        <h2>Diagnosis Agent</h2>
+        <p className="muted small">
+          The agent reads this incident's log evidence, searches the runbooks
+          and past incidents, and proposes a fix with its sources.
+        </p>
+        <Link className="button" to={`/diagnose?incident=${id}`}>
+          Diagnose with the agent →
+        </Link>
+      </section>
+
+      <section className="card">
         <h2>Change status</h2>
         <div className="buttons">
           {NEXT_STATUSES[incident.status].map((status) => (
@@ -201,6 +212,12 @@ export default function IncidentDetail() {
   );
 }
 
+// "2008-11-09 21:33:01": the time in UTC, as the logs write it. The API may
+// send the time in another zone (+05:30), so it is converted, not cut.
+function utcTime(iso) {
+  return new Date(iso).toISOString().replace("T", " ").slice(0, 19);
+}
+
 // The window's first log lines, as the log wrote them (times in UTC).
 function SampleLines({ samples }) {
   if (!samples || samples.length === 0)
@@ -214,7 +231,7 @@ function SampleLines({ samples }) {
         {samples
           .map(
             (s) =>
-              `${s.logged_at.replace("T", " ").slice(0, 19)} ${s.level} ` +
+              `${utcTime(s.logged_at)} ${s.level} ` +
               `${s.component || "-"}: ${s.message}`,
           )
           .join("\n")}
