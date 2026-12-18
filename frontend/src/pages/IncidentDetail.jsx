@@ -1,7 +1,7 @@
 // One incident: its details, the log evidence (anomaly windows), status
 // changes, and the fixes proposed for it (remediation actions).
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { api } from "../api.js";
@@ -122,7 +122,8 @@ export default function IncidentDetail() {
         <h2>Log evidence</h2>
         <p className="muted small">
           The anomaly windows behind this incident: minutes where a log template
-          was far above its usual count.
+          was far above its usual count. Open a window to see its first log
+          lines.
         </p>
         <table>
           <thead>
@@ -137,19 +138,28 @@ export default function IncidentDetail() {
           </thead>
           <tbody>
             {incident.anomalies.map((anomaly) => (
-              <tr key={anomaly.id}>
-                <td className="mono">{anomaly.template}</td>
-                <td>{anomaly.level}</td>
-                <td className="nowrap">
-                  {formatTime(anomaly.window_start)} –{" "}
-                  {formatClock(anomaly.window_end)}
-                </td>
-                <td className="number">
-                  {formatNumber(anomaly.observed_count)}
-                </td>
-                <td className="number">{anomaly.expected_count.toFixed(1)}</td>
-                <td className="number">{anomaly.score.toFixed(0)}</td>
-              </tr>
+              <Fragment key={anomaly.id}>
+                <tr>
+                  <td className="mono">{anomaly.template}</td>
+                  <td>{anomaly.level}</td>
+                  <td className="nowrap">
+                    {formatTime(anomaly.window_start)} –{" "}
+                    {formatClock(anomaly.window_end)}
+                  </td>
+                  <td className="number">
+                    {formatNumber(anomaly.observed_count)}
+                  </td>
+                  <td className="number">
+                    {anomaly.expected_count.toFixed(1)}
+                  </td>
+                  <td className="number">{anomaly.score.toFixed(0)}</td>
+                </tr>
+                <tr className="samples">
+                  <td colSpan="6">
+                    <SampleLines samples={anomaly.samples} />
+                  </td>
+                </tr>
+              </Fragment>
             ))}
             {incident.anomalies.length === 0 && (
               <tr>
@@ -188,6 +198,28 @@ export default function IncidentDetail() {
         />
       </section>
     </>
+  );
+}
+
+// The window's first log lines, as the log wrote them (times in UTC).
+function SampleLines({ samples }) {
+  if (!samples || samples.length === 0)
+    return <span className="muted small">No sample lines stored.</span>;
+  return (
+    <details>
+      <summary className="small">
+        Show {samples.length} log line{samples.length === 1 ? "" : "s"}
+      </summary>
+      <pre className="log">
+        {samples
+          .map(
+            (s) =>
+              `${s.logged_at.replace("T", " ").slice(0, 19)} ${s.level} ` +
+              `${s.component || "-"}: ${s.message}`,
+          )
+          .join("\n")}
+      </pre>
+    </details>
   );
 }
 

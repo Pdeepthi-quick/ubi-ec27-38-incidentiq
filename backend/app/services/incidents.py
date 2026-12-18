@@ -23,8 +23,14 @@ INCIDENT_COLUMNS = """
 """
 
 ANOMALY_COLUMNS = """
-    a.id, a.incident_id, t.service, t.template, t.level, a.window_start,
-    a.window_end, a.observed_count, a.expected_count, a.score
+    a.id, a.incident_id, a.template_id, t.service, t.template, t.level,
+    a.window_start, a.window_end, a.observed_count, a.expected_count, a.score
+"""
+
+SAMPLES_SQL = """
+    SELECT anomaly_id, line_no, logged_at, level, component, message
+    FROM log_samples WHERE anomaly_id = ANY(%s)
+    ORDER BY anomaly_id, line_no
 """
 
 
@@ -85,7 +91,17 @@ def get_incident(conn: psycopg.Connection, incident_id: int) -> dict:
         " WHERE a.incident_id = %s ORDER BY a.window_start",
         (incident_id,),
     ).fetchall()
+    attach_samples(conn, incident["anomalies"])
     return incident
+
+
+def attach_samples(conn: psycopg.Connection, anomalies: list[dict]) -> None:
+    """Add each anomaly's real log lines (its log evidence) as "samples"."""
+    samples = {anomaly["id"]: [] for anomaly in anomalies}
+    for row in conn.execute(SAMPLES_SQL, (list(samples),)).fetchall():
+        samples[row["anomaly_id"]].append(row)
+    for anomaly in anomalies:
+        anomaly["samples"] = samples[anomaly["id"]]
 
 
 def create_incident(

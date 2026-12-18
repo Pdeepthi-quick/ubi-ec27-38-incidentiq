@@ -18,7 +18,7 @@ os.environ.setdefault("JWT_SECRET", "test-only-secret-not-used-anywhere-else")
 # creates the pgvector extension once for the whole database).
 SCHEMA_SQL = "\n".join(
     Path(f"infra/db/init/{name}").read_text()
-    for name in ("002_schema.sql", "003_document_chunks.sql")
+    for name in ("002_schema.sql", "003_document_chunks.sql", "004_log_samples.sql")
 )
 
 

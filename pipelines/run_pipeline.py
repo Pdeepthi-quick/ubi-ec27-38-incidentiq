@@ -1,9 +1,8 @@
 """Run the whole data pipeline with one command.
 
 Steps for each service: Bronze (download if missing) -> Silver -> Gold ->
-anomaly detection -> data-quality checks. Running it again with the same
-parameters gives the same output, because each step replaces only the days
-it writes.
+anomaly detection -> sample log lines per anomaly -> data-quality checks. Running it again with the same parameters gives the
+same output, because each step replaces only the days it writes.
 
 Run from the project folder:
   python3 -m pipelines.run_pipeline
@@ -19,6 +18,7 @@ from pipelines.anomalies import DEFAULT_THRESHOLD, build_anomalies
 from pipelines.block_anomalies import build_block_anomalies
 from pipelines.gold import GOLD_ROOT, build_gold
 from pipelines.quality import run_quality_checks
+from pipelines.samples import build_log_samples
 from pipelines.silver import BRONZE_FILES, SILVER_ROOT, build_silver
 
 
@@ -47,6 +47,8 @@ def main() -> None:
         print(f"{service}: Gold has {gold_rows:,} template-minute rows")
         windows = build_anomalies(service, GOLD_ROOT, DEFAULT_THRESHOLD)
         print(f"{service}: {len(windows):,} anomaly windows")
+        samples = build_log_samples(service, SILVER_ROOT, GOLD_ROOT)
+        print(f"{service}: {samples:,} sample log lines for those windows")
         if service == "hdfs":
             print(f"hdfs: {build_block_anomalies():,} blocks flagged")
         print(f"{service}: data-quality checks")

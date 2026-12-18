@@ -14,9 +14,18 @@ Severity = Literal["P1", "P2", "P3", "P4"]
 Status = Literal["open", "investigating", "resolved", "closed"]
 
 
+class LogSample(BaseModel):
+    line_no: int
+    logged_at: datetime
+    level: str
+    component: str | None
+    message: str
+
+
 class AnomalyOut(BaseModel):
     id: int
     incident_id: int | None
+    template_id: int
     service: Service
     template: str
     level: str
@@ -25,6 +34,8 @@ class AnomalyOut(BaseModel):
     observed_count: int
     expected_count: float
     score: float
+    # Real log lines from the window; filled in on the incident detail only.
+    samples: list[LogSample] = []
 
 
 class IncidentOut(BaseModel):

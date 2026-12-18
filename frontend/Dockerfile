@@ -7,6 +7,10 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# The API address the app calls, read at build time (see src/api.js).
+# "/api" is forwarded to the api container by nginx.conf.
+ARG VITE_API_BASE_URL=/api
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 # Stage 2: a small nginx image that serves those files. Node and the

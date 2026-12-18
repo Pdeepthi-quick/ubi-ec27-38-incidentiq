@@ -76,6 +76,7 @@ def setup(client, db_conn):
         "INSERT INTO incidents (title, service, severity)"
         " VALUES ('HDFS: spike in write failures', 'hdfs', 'P1') RETURNING id"
     ).fetchone()["id"]
+    template_ids = []
     for number, (template, score) in enumerate(
         [("Receiving block <*>", 12.0), ("writeBlock <*> received exception", 80.0)]
     ):
@@ -84,17 +85,35 @@ def setup(client, db_conn):
             " VALUES ('hdfs', %s, %s, 'WARN') RETURNING id",
             (number, template),
         ).fetchone()["id"]
-        db_conn.execute(
+        anomaly_id = db_conn.execute(
             "INSERT INTO anomalies (template_id, incident_id, window_start, window_end,"
             " observed_count, expected_count, score) VALUES (%s, %s,"
-            " '2008-11-10 10:00+00', '2008-11-10 10:05+00', 120, 3.5, %s)",
+            " '2008-11-10 10:00+00', '2008-11-10 10:05+00', 120, 3.5, %s)"
+            " RETURNING id",
             (template_id, incident_id, score),
-        )
+        ).fetchone()["id"]
+        for line_no in (1, 2):
+            db_conn.execute(
+                "INSERT INTO log_samples (anomaly_id, line_no, logged_at, level,"
+                " component, message) VALUES (%s, %s, %s, 'WARN', 'dfs.DataNode', %s)",
+                (
+                    anomaly_id,
+                    line_no,
+                    f"2008-11-10 10:00:0{line_no}+00",
+                    f"{template} line {line_no}",
+                ),
+            )
+        template_ids.append(template_id)
     user_id = db_conn.execute(
         "SELECT id FROM users WHERE username = 'engineer'"
     ).fetchone()["id"]
     db_conn.commit()
-    return {"incident_id": incident_id, "user_id": user_id}
+    # template_ids[1] is the strongest template (score 80).
+    return {
+        "incident_id": incident_id,
+        "user_id": user_id,
+        "template_ids": template_ids,
+    }
 
 
 def call(name: str, **arguments) -> dict:
@@ -126,9 +145,9 @@ def write_up(
 
 GOOD_INVESTIGATION = [
     call("get_incident"),
-    call("get_log_evidence"),
+    call("get_log_samples"),  # no ids: falls back to the strongest templates
     call("search_runbooks", query="DataNode write failures"),
-    call("find_similar_incidents", query="DataNode write failures"),
+    call("find_similar_incidents", text="DataNode write failures"),
     say("The DataNode is failing to write blocks."),
 ]
 
@@ -168,9 +187,10 @@ def tool_steps(run):
 
 
 def test_the_agent_has_only_read_only_tools():
+    # The four tools the brief names; none of them can change anything.
     assert tools.TOOL_NAMES == [
         "get_incident",
-        "get_log_evidence",
+        "get_log_samples",
         "search_runbooks",
         "find_similar_incidents",
     ]
@@ -186,7 +206,7 @@ def test_a_full_run_gives_a_cited_diagnosis_and_a_pending_action(db_conn, setup,
     assert {c["doc_id"] for c in run["citations"]} == {"RB-01"}
     assert [s["tool"] for s in tool_steps(run)] == [
         "get_incident",
-        "get_log_evidence",
+        "get_log_samples",
         "search_runbooks",
         "find_similar_incidents",
         "search_runbooks",  # the agent's own search of the strongest patterns
@@ -233,15 +253,86 @@ def test_searches_only_see_the_incidents_service_and_matching_sections(
     assert [r["doc_id"] for r in similar["results"]] == ["PM-003"]
 
 
-def test_log_evidence_lists_the_strongest_window_first(db_conn, setup):
-    ctx = tools.Context(
+def context(db_conn, setup):
+    return tools.Context(
         conn=db_conn, incident=runner.get_incident(db_conn, setup["incident_id"])
     )
 
-    evidence = tools.run_tool(ctx, "get_log_evidence", {})
 
-    assert evidence["anomaly_windows"] == 2
-    assert evidence["strongest"][0]["template"] == "writeBlock <*> received exception"
+def test_get_incident_lists_the_templates_strongest_first(db_conn, setup):
+    result = tools.run_tool(context(db_conn, setup), "get_incident", {})
+
+    assert result["anomaly_windows"] == 2
+    assert [t["template_id"] for t in result["templates"]] == [
+        setup["template_ids"][1],
+        setup["template_ids"][0],
+    ]
+    assert result["templates"][0]["template"] == "writeBlock <*> received exception"
+
+
+def test_get_incident_refuses_another_incident(db_conn, setup):
+    ctx = context(db_conn, setup)
+
+    with pytest.raises(tools.ToolError, match="investigates incident"):
+        tools.run_tool(ctx, "get_incident", {"id": 9999})
+    # Its own id, even written as text, is fine.
+    assert tools.run_tool(ctx, "get_incident", {"id": str(setup["incident_id"])})
+
+
+def test_get_log_samples_returns_real_lines_of_the_asked_templates(db_conn, setup):
+    strong = setup["template_ids"][1]
+
+    result = tools.run_tool(
+        context(db_conn, setup), "get_log_samples", {"template_ids": [strong]}
+    )
+
+    [template] = result["templates"]
+    assert template["template_id"] == strong
+    line = "2008-11-10 10:00:0{} WARN dfs.DataNode: writeBlock <*> received exception"
+    assert template["lines"] == [line.format(1) + " line 1", line.format(2) + " line 2"]
+    assert "note" not in result
+
+
+@pytest.mark.parametrize(
+    "arguments", [{"template_ids": "{0}"}, {"template_ids": ["{0}"]}, {"ids": "{0}"}]
+)
+def test_get_log_samples_accepts_ids_written_as_text(db_conn, setup, arguments):
+    strong = setup["template_ids"][1]
+    arguments = {
+        key: (
+            [v.format(strong) for v in value]
+            if isinstance(value, list)
+            else value.format(strong)
+        )
+        for key, value in arguments.items()
+    }
+
+    result = tools.run_tool(context(db_conn, setup), "get_log_samples", arguments)
+
+    assert [t["template_id"] for t in result["templates"]] == [strong]
+
+
+def test_get_log_samples_without_this_incidents_ids_shows_the_strongest(db_conn, setup):
+    result = tools.run_tool(
+        context(db_conn, setup), "get_log_samples", {"template_ids": [9999]}
+    )
+
+    assert [t["template_id"] for t in result["templates"]] == [
+        setup["template_ids"][1],
+        setup["template_ids"][0],
+    ]
+    assert "showing its two strongest templates" in result["note"]
+
+
+def test_the_incident_detail_api_shows_the_sample_lines(client, setup):
+    headers = login(client, "engineer", TEST_PASSWORDS["SEED_ENGINEER_PASSWORD"])
+
+    detail = client.get(f"/incidents/{setup['incident_id']}", headers=headers).json()
+
+    samples = detail["anomalies"][0]["samples"]
+    assert [s["line_no"] for s in samples] == [1, 2]
+    assert samples[0]["message"] == "Receiving block <*> line 1"
+    assert detail["anomalies"][0]["template_id"] == setup["template_ids"][0]
 
 
 def test_the_write_up_format_has_an_upper_limit_on_every_field():
@@ -358,7 +449,7 @@ def test_the_reminder_names_only_the_search_still_missing(db_conn, setup, model)
     model(
         call("search_runbooks", query="DataNode write failures"),
         say("Done."),
-        call("find_similar_incidents", query="DataNode write failures"),
+        call("find_similar_incidents", text="DataNode write failures"),
         say("Done."),
         write_up(),
     )

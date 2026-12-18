@@ -1,8 +1,17 @@
 // A small helper around fetch() for the IncidentIQ API.
 //
-// Every call goes to /api/... (the Vite dev server forwards it to FastAPI),
-// sends the login token, and turns the API's error format
-// {"error": {"code", "message", "request_id"}} into a normal JavaScript Error.
+// Every call goes to API_BASE + path, sends the login token, and turns the
+// API's error format {"error": {"code", "message", "request_id"}} into a
+// normal JavaScript Error.
+//
+// API_BASE comes from VITE_API_BASE_URL (frontend/.env, or the Docker build
+// argument); it is never hard-coded in the pages. The default "/api" works
+// with both the Vite dev server and nginx, which forward /api/... to FastAPI.
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
+  /\/$/,
+  "",
+);
 
 const TOKEN_KEY = "incidentiq.token";
 
@@ -38,7 +47,11 @@ export async function api(path, { method = "GET", body, form } = {}) {
     payload = JSON.stringify(body);
   }
 
-  const response = await fetch(`/api${path}`, { method, headers, body: payload });
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: payload,
+  });
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
