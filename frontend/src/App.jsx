@@ -7,6 +7,7 @@ import { useAuth } from "./auth.jsx";
 import Approvals from "./pages/Approvals.jsx";
 import Ask from "./pages/Ask.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import Diagnose from "./pages/Diagnose.jsx";
 import IncidentDetail from "./pages/IncidentDetail.jsx";
 import Incidents from "./pages/Incidents.jsx";
 import Login from "./pages/Login.jsx";
@@ -26,6 +27,7 @@ export default function App() {
             Dashboard
           </NavLink>
           <NavLink to="/incidents">Incidents</NavLink>
+          <NavLink to="/diagnose">Diagnose</NavLink>
           <NavLink to="/approvals">Approvals</NavLink>
           <NavLink to="/ask">Ask</NavLink>
         </nav>
@@ -41,6 +43,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/incidents" element={<Incidents />} />
           <Route path="/incidents/:id" element={<IncidentDetail />} />
+          <Route path="/diagnose" element={<Diagnose />} />
           <Route path="/approvals" element={<Approvals />} />
           <Route path="/ask" element={<Ask />} />
           <Route path="*" element={<Navigate to="/" replace />} />
