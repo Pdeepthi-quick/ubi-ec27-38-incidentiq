@@ -389,3 +389,22 @@ h3 {
   padding: 0.5rem;
   border-radius: 4px;
 }
+
+/* Sample log lines under each anomaly window on the incident page. */
+tr.samples td {
+  border-top: none;
+  padding-top: 0;
+}
+
+pre.log {
+  margin: 0.4rem 0 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
