@@ -3,7 +3,7 @@
 // can be bookmarked or shared, and the browser's Back button works.
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { api } from "../api.js";
 import { formatTime } from "../format.js";
@@ -97,7 +97,9 @@ export default function Incidents() {
               {result.items.map((incident) => (
                 <tr key={incident.id}>
                   <td className="muted">{incident.id}</td>
-                  <td>{incident.title}</td>
+                  <td>
+                    <Link to={`/incidents/${incident.id}`}>{incident.title}</Link>
+                  </td>
                   <td>{incident.service.toUpperCase()}</td>
                   <td>
                     <span className={`badge ${incident.severity}`}>{incident.severity}</span>

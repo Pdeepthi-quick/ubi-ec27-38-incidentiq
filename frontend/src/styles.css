@@ -111,8 +111,14 @@ h2 {
 
 .title-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: baseline;
   justify-content: space-between;
+}
+
+.title-row .filters {
+  margin-bottom: 0;
 }
 
 .card {
@@ -637,8 +643,18 @@ mark.cite {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .workspace {
+  .workspace,
+  .two-columns {
     grid-template-columns: 1fr;
+  }
+
+  .funnel {
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+  }
+
+  .funnel li {
+    flex: 1 1 45%;
   }
 
   .filters,
