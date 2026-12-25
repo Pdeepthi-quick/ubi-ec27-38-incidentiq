@@ -129,12 +129,15 @@ def say(text: str) -> dict:
 
 
 def write_up(
-    citations=("RB-01",), action_type="restart_service", action=ACTION
+    citations=("RB-01",),
+    action_type="restart_service",
+    action=ACTION,
+    diagnosis=DIAGNOSIS,
 ) -> dict:
     return say(
         json.dumps(
             {
-                "diagnosis": DIAGNOSIS,
+                "diagnosis": diagnosis,
                 "citations": list(citations),
                 "action_type": action_type,
                 "action": action,
@@ -563,6 +566,51 @@ def test_allowed_action_types_come_from_the_fix_sections():
 
     assert tools.allowed_action_types(chunks) == ["rollback", "other"]
     assert tools.allowed_action_types([]) == ["other"]
+
+
+# A diagnosis that copies the sources until the length limit stops it.
+CUT_OFF = (
+    "The DataNode cannot write blocks to its disk [RB-01]. "
+    + "RB-01 DataNode write failures, section Symptoms: the DataNode logs " * 40
+)[: runner.MAX_DIAGNOSIS_CHARS]
+
+
+def test_a_cut_off_diagnosis_is_sent_back_once(db_conn, setup, model):
+    fake = model(*GOOD_INVESTIGATION, write_up(diagnosis=CUT_OFF), write_up())
+
+    run = runner.diagnose(db_conn, setup["incident_id"], setup["user_id"])
+
+    first, second = [s for s in run["trace"] if s["kind"] == "write_up"]
+    assert (first["valid"], second["valid"]) == (False, True)
+    assert first["problem"] == runner.CUT_OFF_PROBLEM
+    assert runner.CUT_OFF_PROBLEM in fake.calls[-1]["messages"][-1]["content"]
+    assert run["recommendation"] == DIAGNOSIS
+
+
+def test_a_second_cut_off_diagnosis_keeps_its_whole_sentences(db_conn, setup, model):
+    model(*GOOD_INVESTIGATION, write_up(diagnosis=CUT_OFF))
+
+    run = runner.diagnose(db_conn, setup["incident_id"], setup["user_id"])
+
+    assert run["status"] == "completed"
+    assert (
+        run["recommendation"] == "The DataNode cannot write blocks to its disk [RB-01]."
+    )
+    assert any(
+        s["kind"] == "guard" and "last whole sentence" in s["message"]
+        for s in run["trace"]
+    )
+
+
+def test_last_whole_sentence_ignores_dots_inside_addresses():
+    text = "Block deletion storm [RB-03]. Lines from 10.250.13.240 show it. The spike in 10.25"
+    assert runner.last_whole_sentence(text) == (
+        "Block deletion storm [RB-03]. Lines from 10.250.13.240 show it."
+    )
+    assert runner.last_whole_sentence("It was deleted. [RB-03] Then it") == (
+        "It was deleted. [RB-03]"
+    )
+    assert runner.last_whole_sentence("no sentence end here") == "no sentence end here"
 
 
 def test_two_unusable_write_ups_fail_the_run_without_an_action(db_conn, setup, model):
