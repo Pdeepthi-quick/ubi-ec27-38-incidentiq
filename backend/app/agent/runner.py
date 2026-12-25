@@ -31,6 +31,7 @@ and how long it took.
 """
 
 import json
+import re
 import time
 from datetime import UTC, datetime
 
@@ -98,6 +99,15 @@ WRITE_UP_TOKENS = 768
 MAX_DIAGNOSIS_CHARS = 1000
 MAX_ACTION_CHARS = 300
 MIN_DIAGNOSIS = 20  # characters; a shorter diagnosis is sent back to the model
+# A diagnosis this close to MAX_DIAGNOSIS_CHARS was cut off by the limit,
+# usually because the model copied the sources instead of writing 2 to 4
+# sentences. It is sent back once; if the retry is cut off too, it is kept
+# up to its last whole sentence, so no one reads half a sentence.
+CUT_OFF_MARGIN = 10
+CUT_OFF_PROBLEM = (
+    "the diagnosis was cut off at the length limit because it repeated the"
+    " sources; write 2 to 4 short sentences in your own words"
+)
 MIN_ACTION = 10  # characters; "N/A" or "" is not an action
 
 
@@ -402,7 +412,19 @@ def parse_write_up(content: str, allowed: list[str]) -> tuple[dict | None, str]:
         "citations": [str(c) for c in citations] if isinstance(citations, list) else [],
         "action_type": action_type if action_type in allowed else "other",
         "action": action,
+        "cut_off": len(diagnosis) >= MAX_DIAGNOSIS_CHARS - CUT_OFF_MARGIN,
     }, ""
+
+
+def last_whole_sentence(text: str) -> str:
+    """Keep text up to the end of its last whole sentence.
+
+    A sentence ends with . ! or ? (and any [RB-01] citations after it)
+    followed by a space or the end, so the dots inside an IP address or a
+    class name such as dfs.FSNamesystem do not count.
+    """
+    ends = [m.end() for m in re.finditer(r"[.!?](?:\s*\[[^\]\s]+\])*(?=\s|$)", text)]
+    return text[: ends[-1]].strip() if ends else text
 
 
 def write_up(ctx: tools.Context, trace: Trace, deadline: float) -> tuple[dict, list]:
@@ -420,6 +442,8 @@ def write_up(ctx: tools.Context, trace: Trace, deadline: float) -> tuple[dict, l
             messages, response_format=schema, max_tokens=WRITE_UP_TOKENS
         ).get("content")
         result, problem = parse_write_up(content or "", allowed)
+        if result and result["cut_off"] and attempt == 1:
+            result, problem = None, CUT_OFF_PROBLEM
         details = (
             {"problem": problem, "reply": (content or "")[:300]} if problem else {}
         )
@@ -446,6 +470,15 @@ def write_up(ctx: tools.Context, trace: Trace, deadline: float) -> tuple[dict, l
         ]
     if result is None:
         raise AgentFailed(f"The model did not return a usable diagnosis: {problem}")
+    if result.pop("cut_off"):
+        shorter = last_whole_sentence(result["diagnosis"])
+        if len(shorter) >= MIN_DIAGNOSIS:
+            result["diagnosis"] = shorter
+        trace.add(
+            "guard",
+            message="The diagnosis was cut off at the length limit again; kept it"
+            " up to its last whole sentence.",
+        )
 
     cited = [doc for doc in dict.fromkeys(result["citations"]) if doc in doc_ids]
     if not cited and doc_ids:
