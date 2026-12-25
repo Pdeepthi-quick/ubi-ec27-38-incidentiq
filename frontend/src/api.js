@@ -61,11 +61,16 @@ export async function api(path, { method = "GET", body, form } = {}) {
       window.dispatchEvent(new Event("incidentiq:logout"));
     }
     const error = data?.error;
-    throw new ApiError(
-      response.status,
-      error?.message || `Request failed (${response.status})`,
-      error?.request_id,
-    );
+    let message = error?.message || `Request failed (${response.status})`;
+    // A 422 lists each wrong field: show which one and why, for example
+    // "question: String should have at least 3 characters".
+    if (Array.isArray(error?.details) && error.details.length > 0) {
+      const reasons = error.details.map(
+        (d) => `${String(d.field).split(".").pop()}: ${d.message}`,
+      );
+      message = `${message} (${reasons.join("; ")})`;
+    }
+    throw new ApiError(response.status, message, error?.request_id);
   }
   return data;
 }
