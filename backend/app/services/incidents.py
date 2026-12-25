@@ -139,11 +139,18 @@ def change_status(
         raise InvalidStatusChangeError(
             f"Cannot change status from {old_status} to {new_status}"
         )
+    # Resolving stamps resolved_at; reopening (back to open or investigating)
+    # clears it, so an open incident never shows an old resolved time; closing
+    # keeps it. The audit log still holds every earlier change.
     conn.execute(
-        "UPDATE incidents SET status = %s,"
-        " resolved_at = CASE WHEN %s = 'resolved' THEN now() ELSE resolved_at END"
-        " WHERE id = %s",
-        (new_status, new_status, incident_id),
+        "UPDATE incidents SET status = %(status)s,"
+        " resolved_at = CASE"
+        "   WHEN %(status)s = 'resolved' THEN now()"
+        "   WHEN %(status)s IN ('open', 'investigating') THEN NULL"
+        "   ELSE resolved_at"
+        " END"
+        " WHERE id = %(id)s",
+        {"status": new_status, "id": incident_id},
     )
     audit.record(
         conn,

@@ -103,6 +103,20 @@ def test_resolving_sets_resolved_at_and_is_audited(client, db_conn, data, engine
     assert [c["status"] for c in changes] == ["investigating", "resolved"]
 
 
+def test_reopening_clears_resolved_at_and_closing_keeps_it(client, data, engineer):
+    url = f"/incidents/{data['ssh']}/status"
+    client.patch(url, headers=engineer, json={"status": "resolved"})
+
+    reopened = client.patch(
+        url, headers=engineer, json={"status": "investigating"}
+    ).json()
+    assert reopened["resolved_at"] is None
+
+    resolved = client.patch(url, headers=engineer, json={"status": "resolved"}).json()
+    closed = client.patch(url, headers=engineer, json={"status": "closed"}).json()
+    assert closed["resolved_at"] == resolved["resolved_at"]
+
+
 def test_a_closed_incident_cannot_be_reopened(client, data, engineer):
     url = f"/incidents/{data['ssh']}/status"
     for step in ["resolved", "closed"]:
