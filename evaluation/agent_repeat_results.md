@@ -1,6 +1,6 @@
 # Diagnosis Agent evaluation results
 
-Run on 2026-12-15 15:39 UTC with qwen2.5:3b, step limit 8 tool calls. Labels: evaluation/agent_labels.json. Command (inside the ingest container): python -m app.agent.evaluate --incident 1 --repeats 10 --output agent_repeat_results.md
+Run on 2026-12-25 14:24 UTC with qwen2.5:3b, step limit 8 tool calls. Labels: evaluation/agent_labels.json. Command (inside the ingest container): python -m app.agent.evaluate --incident 1 --repeats 10 --output agent_repeat_results.md
 
 | Measure | Result |
 | --- | --- |
@@ -13,7 +13,7 @@ Run on 2026-12-15 15:39 UTC with qwen2.5:3b, step limit 8 tool calls. Labels: ev
 | Action type allowed by the label | 100% |
 | Correct (all of the above) | 10 of 10 (100%) |
 | Tool calls per run | 5.0 on average, 5 at most |
-| Average time per run | 10.9 s |
+| Average time per run | 10.8 s |
 | Same first runbook and action type in every run | yes |
 
 ## By log pattern
@@ -26,13 +26,13 @@ Run on 2026-12-15 15:39 UTC with qwen2.5:3b, step limit 8 tool calls. Labels: ev
 
 | Incident | Status | Runbooks cited | Action type | Runbook | First | Action | Steps | Seconds | Why wrong |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 14.7 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 9.1 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 11.9 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.7 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.1 | – |
 | 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.9 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 12.1 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 9.3 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 11.1 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.3 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.8 | – |
 | 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 11.0 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 11.0 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 9.2 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.9 | – |
-| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.9 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 10.4 | – |
+| 1 | completed | RB-03, RB-02 | other | yes | yes | yes | 5 | 11.1 | – |

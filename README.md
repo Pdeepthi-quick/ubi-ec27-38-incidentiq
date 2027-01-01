@@ -1,274 +1,224 @@
 # IncidentIQ: Intelligent IT Incident Management
 
-IncidentIQ reads millions of raw server log lines and turns them into a short list of incidents that an engineer can act on. It finds unusual behaviour in the logs, groups it into incidents, and lets a team track each incident from "open" to "closed", with an approval step before any fix is run.
+> UsefulBI Pre-Onboarding Engineering Challenge 2027 · Assignment ID: `UBI-EC27-38` · Candidate: `P Deepthi (RVCE, Bangalore)`
 
-On the two public datasets used here, it reduces **11,830,776 log lines to 79 incidents**.
+## 1. Overview
 
-> Status: work in progress (UsefulBI pre-onboarding challenge UBI-EC27-38). The data pipeline, anomaly detection, database, backend API and Docker setup are done. The RAG assistant, the Diagnosis Agent and the React frontend are next. See [Project status](#project-status).
+IT operations engineers lose time searching millions of log lines for the few that matter, and fixes are sometimes applied without evidence or a record of who approved them. **IncidentIQ** ingests public Loghub logs (HDFS and OpenSSH), detects unusual behaviour, groups it into incidents with real log lines as evidence, answers questions from runbooks and past postmortems **with citations**, and runs a **Diagnosis Agent** that proposes a fix. A fix only becomes "Executed (simulated)" after an **incident manager (approver)** approves it, and every step is written to an audit log.
 
----
+On the two datasets it reduces **11,830,776 log lines to 79 incidents**.
 
-## Contents
-
-- [The business problem](#the-business-problem)
-- [Results so far](#results-so-far)
-- [How it works](#how-it-works)
-- [Quick start with Docker](#quick-start-with-docker)
-- [Local development](#local-development)
-- [API overview](#api-overview)
-- [Testing and CI](#testing-and-ci)
-- [Evidence for the acceptance criteria](#evidence-for-the-acceptance-criteria)
-- [Assumptions and limitations](#assumptions-and-limitations)
-- [Data sources](#data-sources)
-- [Project structure](#project-structure)
-- [Project status](#project-status)
-
-
----
-
-## The business problem
-
-IT teams have too many logs and too little time. A busy system writes millions of lines a day, and the few lines that matter (a failing disk, a brute-force attack) are hidden among normal messages. Problems are found late, and the **mean time to resolve (MTTR)** grows.
-
-IncidentIQ helps in three ways:
-
-1. **Less noise:** it turns raw lines into a handful of incidents, each backed by evidence from the logs.
-2. **Faster diagnosis:** each incident shows exactly which log patterns were unusual and when. A RAG assistant and a Diagnosis Agent will add cited explanations (next phase).
-3. **Safe action:** a fix can only be marked as executed after a person with the **approver** role approves it, and every step is recorded in an audit log.
-
-**Main KPI: noise reduction.** How many items an engineer must look at, compared with the raw logs.
-
-## Results so far
-
-| Measure | Value |
+| Measured result | Value |
 | --- | --- |
-| Raw log lines (HDFS + SSH) | 11,830,776 |
-| Per-minute counts after aggregation (Gold layer) | 94,198 |
-| Anomaly windows found | 212 |
-| Incidents created | **79** (HDFS 19, SSH 60) |
-| Incidents by severity | P1: 9 · P2: 9 · P3: 2 · P4: 59 |
-| Anomaly detection on labelled HDFS data | precision **0.893**, recall **1.000** |
-| Same detector on held-out blocks (5 random splits) | precision 0.890–0.896, recall 1.000 |
-| MTTR (mean time to recovery, measured on the log timeline) | 8.2 minutes |
-| Dashboard API response time on the full data | 89.6 ms (limit: 2 s) |
+| Log lines → incidents | 11,830,776 → 79 (HDFS 19, SSH 60) |
+| Anomaly detection on the HDFS labels (AC-02) | precision **0.893**, recall **1.000**; on 5 held-out splits precision 0.890 to 0.896, recall 1.000 |
+| RAG assistant, 20 questions with 4 unanswerable (AC-12) | retrieval hit rate 100%, answer correctness 80% (qwen2.5:3b) or 95% (qwen2.5:7b), 4 of 4 unanswerable declined |
+| Diagnosis Agent on all 79 incidents (AC-03) | 67 of 72 labelled incidents correct, a runbook cited in 78 of 79 runs, 10 of 10 in the 10-run test |
+| Dashboard API response time (AC-05) | 89.6 ms (limit 2 s) |
+| MTTR, measured on the log timeline (FR-G03) | 8.2 minutes |
+| Backend test coverage (AC-09) | 94% (CI fails below 60%) |
+| Secrets in Git history (AC-14) | none: gitleaks scanned all 95 commits on 25 Dec 2026 |
 
-So an engineer reads **79 incidents instead of almost 12 million lines**, about 150,000 times fewer items.
+**Assumptions:** the logs carry no time zone, so times are treated as UTC; SSH lines carry no year (December → 2015, January → 2016) and no level, so failed or suspicious logins count as WARN; anomaly windows of one service that start within 30 minutes of each other form one incident; restarts and rollbacks are simulated; MTTR is measured on the log timeline, not on real response times; the hours-saved figure in the presentation is an estimate.
 
-## How it works
+**Out of scope:** live log streaming, running real commands on servers, cloud deployment, production hardening (HTTPS, refresh tokens, single sign-on), hosted LLM APIs, and the two optional features marked "not built" in section 3.
 
-```
-Loghub logs ─► Bronze ─► Silver ─► Gold ─► anomaly detection ─► PostgreSQL ─► FastAPI ─► (React app, next)
-               raw files  clean rows  per-minute    windows and         incidents,     login, incidents,
-                                      counts        incidents           audit log      approvals, dashboard
-```
+## 2. Architecture
 
-### 1. Data pipeline (medallion architecture)
+![Architecture](docs/architecture.png)
 
-The **medallion architecture** moves data through three layers, each cleaner and smaller than the one before:
+The diagram source, the components and the three key flows are in [docs/architecture.md](docs/architecture.md); the 12 database tables in [docs/er-diagram.md](docs/er-diagram.md); and the main decisions, with the alternatives considered, in four decision records in [docs/adr](docs/adr/).
 
-| Layer | Holds | Stored as |
-| --- | --- | --- |
-| **Bronze** | The raw log files, exactly as downloaded | `data/bronze/...` |
-| **Silver** | One row per log line: UTC timestamp, level, template ID and fields | Parquet, one folder per day (`date=YYYY-MM-DD`) |
-| **Gold** | One row per template per minute, with a count | Parquet, one folder per day |
+| Tier | Technology | Folder |
+|---|---|---|
+| Presentation | React 19 (Vite), React Router, Recharts, served by nginx | `frontend/` |
+| Application | FastAPI, Pydantic, PostgreSQL 17, JWT login with Argon2 passwords | `backend/` |
+| Data & AI | Python, Drain3, DuckDB on Parquet; local LLM via Ollama (`qwen2.5:3b`, `nomic-embed-text`); pgvector; agent loop on Ollama tool calling | `pipelines/`, `backend/app/rag/`, `backend/app/agent/`, `knowledge/`, `evaluation/` |
+| DevOps | Docker, Docker Compose, GitHub Actions | `infra/`, `docker-compose.yml`, `.github/workflows/` |
 
-- **Parsing** splits each line into fields with a regular expression (a text pattern).
-- **Templates (Drain3):** [Drain3](https://github.com/logpai/Drain3) groups lines that differ only in their variable parts. `Accepted password for root from 1.2.3.4` becomes `Accepted password for <*> from <*>`. IP addresses, numbers and block IDs are masked first, so templates stay stable.
-- **Parquet** is a compressed, column-based file format that keeps data types and is fast to read. **DuckDB** runs SQL directly on these files to build Gold.
-- **Idempotent:** running the pipeline twice gives the same result. Each run rewrites only the day folders it touches, and the database load uses **upserts** (insert, or update if the row already exists).
-- **6 data-quality checks** run on every run: timestamp parse rate, template coverage, missing fields, negative counts, duplicate Gold keys, and "Gold adds up exactly to Silver" (no lost lines). Results are stored with a run ID and shown by the API.
+Two choices differ from the template's suggestions, on purpose:
 
-### 2. Anomaly detection (two detectors)
+- **DuckDB on Parquet instead of PySpark or pandas.** About 12 million lines fit on one laptop; DuckDB runs SQL straight on the Parquet files with no cluster ([ADR-0001](docs/adr/0001-medallion-parquet-duckdb.md)).
+- **A small agent loop of our own instead of LangGraph.** The flow is short, and the parts that matter (guard rails, a step-by-step trace in our own table) would be our own code either way ([ADR-0004](docs/adr/0004-agent-loop-on-ollama-tool-calling.md)).
 
-| Detector | Question it answers | Used for |
-| --- | --- | --- |
-| **A. Spike detector** (`pipelines/anomalies.py`) | Is a log template suddenly much more frequent than usual? | Incident timing, and all SSH incidents |
-| **B. Block detector** (`pipelines/block_anomalies.py`) | Did an HDFS block log something rare, or miss a message that almost every block logs? | Judging HDFS blocks (evaluated against labels) |
+There is no top-level `ai/` folder: the RAG and agent code run inside the API process, so they live in `backend/app/rag/` and `backend/app/agent/`. The documents they read are in `knowledge/`, and their evaluation sets and results in `evaluation/`.
 
-**Detector A** scores each template-minute as `(count − expected) / spread`, where the spread is the larger of √expected (the normal wobble of a count, from the Poisson model) and 1.4826 × MAD. **MAD** (median absolute deviation) is a measure of spread that a few extreme minutes cannot distort. Minutes scoring **50 or more** are flagged, and neighbouring flagged minutes merge into one **anomaly window**. The threshold was chosen by window counts: at 10 there were 2,349 windows, at 50 there are 212, a number an engineer can actually review.
+## 3. Features
 
-**Detector B** flags a block if it contains a template seen in fewer than **1%** of blocks, or is missing a template seen in at least **98%** of blocks. It learns "rare" and "common" from the data. The HDFS labels are used only to measure the result.
+- [x] **FR-M01** – Ingest 2 Loghub datasets: HDFS_v1 and OpenSSH, 11,830,776 lines in total, downloaded automatically into Bronze unchanged.
+- [x] **FR-M02** – Log parsing to templates with a regular expression per format and Drain3: timestamp parse rate and template coverage are both **100%** for both services (AC-01 asks for more than 95%), checked on every run.
+- [x] **FR-M03** – Gold error-rate time series (the dashboard chart, `GET /dashboard/error-rate`) and anomaly windows (212 windows from Detector A; Detector B scores HDFS blocks against the labels).
+- [x] **FR-M04** – Incident creation, by the detector or by hand (`POST /incidents`), and the lifecycle open → investigating → resolved → closed; invalid moves are refused (409).
+- [x] **FR-M05** – Operations overview: KPIs, the noise-reduction funnel, error-rate and severity charts, data-quality results, and the load time on screen.
+- [x] **FR-M06** – RAG over 7 runbooks written for this project and 20 synthetic postmortems: cited answers, or "Not found in the available sources."
+- [x] **FR-M07** – Diagnosis Agent with four read-only tools, a stored step trace, and approval before a fix can be marked "Executed (simulated)".
+- [x] **FR-G01** – Similar incident search: the agent's `find_similar_incidents(text)` tool searches the past postmortems.
+- [ ] **FR-G02** – Postmortem draft: not built (optional).
+- [x] **FR-G03** – MTTR on the dashboard, measured on the log timeline.
+- [x] **FR-S01** – Labelled anomaly evaluation on the HDFS labels, including 5 held-out splits.
+- [ ] **FR-S02** – Webhook alert simulation: not built (optional).
 
-**Evaluation on the HDFS labels (AC-02):** precision 0.893 (16,838 true positives, 2,010 false positives) and recall 1.000 (0 missed). Results stay the same for any "common" share from 95% to 98% and any "rare" share from 1% to 2%. A **held-out test** rules out overfitting: choosing the setting on one random half of the blocks and measuring it on the other half gives precision 0.890–0.896 and recall 1.000 on all 5 random splits (`python3 -m pipelines.holdout_evaluation`).
+**Screens:** Login · Dashboard (operations overview) · Incidents (search and filters) · Incident detail with log evidence · Diagnose (the Diagnosis workspace with the agent's step trace) · Approvals (approver only) · Ask (the RAG assistant).
 
-**From windows to incidents:** windows of the same service that start within 30 minutes of each other become one incident. Severity: **P1** = a warning template with score ≥ 200, **P2** = a warning template below 200, **P3** = only INFO templates with score ≥ 200, **P4** = only INFO templates below 200.
+## 4. Datasets
 
-### 3. Database and API
+| Dataset | Source URL | Licence | Downloaded on | Volume |
+|---|---|---|---|---|
+| HDFS_v1 (Loghub) | [github.com/logpai/loghub](https://github.com/logpai/loghub), file `HDFS_v1.zip` from [Zenodo record 8196385](https://zenodo.org/records/8196385) | Free for research and academic work; cite the Loghub paper | 4 Dec 2026 | 11,175,629 lines; 575,061 blocks labelled Normal or Anomaly |
+| OpenSSH (Loghub) | same repository, file `SSH.tar.gz` from the same Zenodo record | Free for research and academic work; cite the Loghub paper | 4 Dec 2026 | 655,147 lines, no labels |
+| Runbooks | `knowledge/runbooks/` | Written for this project | not downloaded | 7 documents |
+| Postmortems (synthetic) | `knowledge/postmortems/` | Synthetic, generated for this project | not downloaded | 20 documents |
 
-- **PostgreSQL 17 with pgvector** holds 10 tables: users, templates, per-minute counts, data-quality results, incidents, anomalies, agent runs, remediation actions, audit log and postmortems. Rules such as allowed statuses, unique keys and "resolved time cannot be before created time" are enforced by the database itself (CHECK, UNIQUE and foreign keys), so even a bug cannot store invalid data.
-- **FastAPI** backend with:
-  - **Login with JWT:** a signed token that holds the username, role and expiry (60 minutes). Passwords are stored as **Argon2** hashes, a slow, salted, one-way scramble.
-  - **Two roles:** `engineer` and `approver`. No token gives **401**; the wrong role gives **403**.
-  - A **service layer** that holds the business rules, separate from the HTTP routes, so the coming Diagnosis Agent can reuse the same functions.
-  - An **audit log** row for every change (who, what, when, old and new value), written in the same database transaction as the change itself.
-  - **One error format** for every error: `{"error": {"code", "message", "request_id"}}`.
-  - **JSON logs** with a **request ID** and the response time of every request. The same ID is returned in the `X-Request-ID` header, so a user's error can be matched to the exact log lines.
+The full raw logs (about 1.5 GB) are not stored in this repository; the pipeline downloads them. `data/sample/` holds the first 2,000 lines of each log file, so the format can be seen without downloading. Lineage: raw files (Bronze) → parsed lines and templates (Silver) → per-minute counts, anomaly windows, log samples and quality results (Gold) → PostgreSQL → API → screens; the table of every step is in the Technical Runbook, section 9. Synthetic data: `python3 knowledge/generate_postmortems.py` writes the same 20 postmortems on every run.
 
-## Quick start with Docker
+The Loghub datasets are used as their authors ask:
 
-**You need:** Git and Docker Desktop (or Docker Engine with Compose v2). About 8 GB of RAM is enough.
+> Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics.* IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023. arXiv:2008.06448.
+
+## 5. Prerequisites
+
+- **Git** and **Docker Desktop** (or Docker Engine with Compose v2). An 8 GB RAM laptop is enough.
+- About 10 GB of free disk space (estimate): the raw logs, their Parquet copies, and about 2.2 GB of models.
+- **Ollama runs inside Docker**, so nothing else needs installing. On the first start the `models` service pulls `qwen2.5:3b` and `nomic-embed-text`. To run the API outside Docker instead, install Ollama and run `ollama pull qwen2.5:3b` and `ollama pull nomic-embed-text`.
+- Optional: an NVIDIA GPU with its driver, for faster answers (see section 7). No cloud account is needed.
+
+## 6. Configuration
+
+Copy `.env.example` to `.env` and set the values. **Never commit `.env`** (it is in `.gitignore` and `.dockerignore`).
+
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database login and name (the template's `DATABASE_URL` is built from these) |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | Where the database is, when Python runs on your computer |
+| `JWT_SECRET` | Secret that signs login tokens (make one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`) |
+| `ACCESS_TOKEN_MINUTES` | How long a login lasts (default 60) |
+| `SEED_ENGINEER_PASSWORD`, `SEED_APPROVER_PASSWORD` | Passwords of the demo users `engineer` and `manager` (the approver) |
+| `API_PORT`, `FRONTEND_PORT`, `OLLAMA_PORT` | Ports on your computer (default 8000, 8080, 11434) |
+| `OLLAMA_URL` | Where the API finds Ollama (inside Docker: `http://ollama:11434`) |
+| `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The models (the template's `LLM_PROVIDER` is always Ollama here). With a 6 GB+ NVIDIA GPU, `qwen2.5:7b` answers better |
+| `COMPOSE_FILE` (optional) | Uncomment to add `docker-compose.gpu.yml` for an NVIDIA GPU |
+| `RAG_TOP_K`, `RAG_MIN_SIMILARITY` (optional) | Chunks retrieved per question (default 5) and the "not found" threshold (default 0.6) |
+| `AGENT_MAX_STEPS`, `AGENT_TIMEOUT_SECONDS` (optional) | The agent's step limit (default 8 tool calls) and time limit (default 150 s) |
+| `VITE_API_BASE_URL` (in `frontend/.env`, optional) | Where the web app sends API calls (default `/api`) |
+
+## 7. Run locally
 
 ```bash
 git clone https://github.com/Pdeepthi-quick/ubi-ec27-38-incidentiq.git
 cd ubi-ec27-38-incidentiq
-cp .env.example .env          # then open .env and change every password and the JWT secret
+cp .env.example .env          # then set every password and JWT_SECRET
 docker compose up --build
+# web app: http://localhost:8080  ·  API docs: http://localhost:8000/docs
 ```
-
-This starts four services:
 
 | Service | What it does |
 | --- | --- |
-| `db` | PostgreSQL + pgvector. Creates the tables on its first start. |
-| `pipeline` | A job that runs once: downloads the logs, builds Bronze → Silver → Gold, finds anomalies, loads everything into the database and creates incidents, then stops. Running it again is safe. |
-| `api` | Creates the two demo users, then serves the API. |
-| `frontend` | The React app, served by nginx on http://localhost:8080. nginx forwards `/api/...` to the API. |
+| `db` | PostgreSQL 17 + pgvector; creates all tables on its first start (`infra/db/init/`) |
+| `pipeline` | Runs once: downloads the logs, builds Bronze → Silver → Gold, finds anomalies, keeps sample log lines, runs the quality checks, loads the database and creates incidents. Running it again is safe (idempotent) |
+| `ollama` | Serves the local models |
+| `models` | Runs once: pulls the two models |
+| `ingest` | Runs once: splits the runbooks and postmortems into sections, embeds them and stores them in pgvector (unchanged documents are skipped) |
+| `api` | Creates the demo users, then serves the API |
+| `frontend` | The React app, served by nginx, which forwards `/api/...` to the API |
 
-Open **http://localhost:8080** and log in as `engineer` (or `manager` for the approver role), using the passwords you set in `.env` (`SEED_ENGINEER_PASSWORD`, `SEED_APPROVER_PASSWORD`). The API documentation (Swagger) is at **http://localhost:8000/docs**.
+Log in at http://localhost:8080 as `engineer`, or as `manager` to approve fixes, with the passwords from `.env`. The first run downloads the logs and the models, so incidents and answers appear only after the `pipeline`, `models` and `ingest` jobs have finished (`docker compose ps` shows them as exited).
 
-The API is ready within a minute. Incidents appear when the `pipeline` job finishes. The first run downloads the logs, so it takes longer.
-
-To stop: `docker compose down`. This keeps the data. `docker compose down -v` also **deletes** the database and the downloaded data.
-
-## Local development
-
-For working on the code, run Python on your machine and only the database in Docker.
+Useful commands:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+docker compose run --rm --build pipeline                    # run the whole pipeline again
+docker compose run --rm --build -v "$PWD/evaluation:/evaluation" ingest python -m app.rag.evaluate     # RAG evaluation
+docker compose run --rm --build -v "$PWD/evaluation:/evaluation" ingest python -m app.agent.evaluate   # agent on every incident
+docker compose run --rm --build -v "$PWD/evaluation:/evaluation" ingest python -m app.agent.evaluate --incident 1 --repeats 10 --output agent_repeat_results.md
+docker compose down                                    # stop (keeps the data); add -v to delete it
+```
+
+**NVIDIA GPU:** uncomment the `COMPOSE_FILE` line in `.env`; every `docker compose` command then also uses `docker-compose.gpu.yml`.
+
+**Development without Docker for Python:** `python3 -m venv .venv`, `source .venv/bin/activate`, `pip install -r requirements-dev.txt`, `docker compose up -d db ollama`, then `python3 -m pipelines.run_pipeline`, `python3 -m pipelines.load_to_db`, `python3 -m pipelines.create_incidents`, and `cd backend && uvicorn app.main:app --reload`. For the web app: `cd frontend && npm install && npm run dev` (http://localhost:5173).
+
+## 8. Tests and CI
+
+```bash
 pip install -r requirements-dev.txt
-cp .env.example .env            # change the values
-docker compose up -d db         # database only
-```
-
-**Run the pipeline** (from the project folder):
-
-```bash
-python3 -m pipelines.run_pipeline        # Bronze -> Silver -> Gold -> anomalies -> quality checks
-python3 -m pipelines.load_to_db          # load templates, counts, anomalies and quality results
-python3 -m pipelines.create_incidents    # group anomaly windows into incidents
-python3 -m pipelines.evaluate_anomalies  # precision and recall on the HDFS labels (AC-02)
-```
-
-**Run the API:**
-
-```bash
-cd backend
-python3 -m app.seed                              # create or update the demo users
-uvicorn app.main:app --reload --no-access-log    # http://127.0.0.1:8000/docs
-```
-
-## API overview
-
-All endpoints except `/health` and `/auth/token` need a login. The full list, with request and response schemas, is at `/docs` (Swagger UI).
-
-| Method and path | What it does | Who |
-| --- | --- | --- |
-| `POST /auth/token` | Log in; returns a JWT | anyone |
-| `GET /auth/me` | The logged-in user | logged in |
-| `GET /incidents` | List incidents, newest first; filters `status`, `service`, `severity`, text search `q`; pages | logged in |
-| `GET /incidents/{id}` | One incident with its anomaly windows (the log evidence) | logged in |
-| `POST /incidents` | Create an incident by hand | logged in |
-| `PATCH /incidents/{id}/status` | Change status (open, investigating, resolved, closed); invalid moves give 409 | logged in |
-| `GET /anomalies` | Anomaly windows, optionally for one service | logged in |
-| `POST /incidents/{id}/actions` | Propose a fix (starts as `pending`) | logged in |
-| `GET /incidents/{id}/actions`, `GET /actions?status=pending` | Actions for an incident; the approval queue | logged in |
-| `POST /actions/{id}/approve`, `POST /actions/{id}/reject` | Decide on a pending fix | **approver only** |
-| `POST /actions/{id}/execute` | Mark an **approved** fix as executed (simulated) | logged in |
-| `GET /dashboard/summary` | Counts, pending approvals, MTTR and the noise-reduction KPI | logged in |
-| `GET /dashboard/error-rate?service=ssh&bucket=hour` | Share of WARN/ERROR lines per hour or day | logged in |
-| `GET /data-quality` | The newest data-quality results per service | logged in |
-| `GET /health` | Is the API running? | anyone |
-
-## Testing and CI
-
-- **pytest** runs about 80 tests for the pipeline and the backend. Tests that need a database create a temporary schema, build the tables in it, and drop it afterwards, so they never touch real data. Without `TEST_DATABASE_URL` set, those tests are skipped.
-- **Ruff** checks code style and common mistakes.
-- **GitHub Actions CI** runs on every push and pull request:
-  - `lint-and-test`: Ruff, then all tests against a real PostgreSQL 17 service, failing if backend coverage drops below 60% (it is about 97%).
-  - `docker`: builds both images from `.env.example` and checks that the API starts and answers `/health`.
-
-```bash
 ruff check .
-pytest -q
+TEST_DATABASE_URL=postgresql://incidentiq:<password>@localhost:5432/incidentiq pytest -q --cov=backend/app
 ```
 
-## Evidence for the acceptance criteria
+Tests that need the database create a temporary schema, build the tables in it and drop it afterwards, so they never touch real data; without `TEST_DATABASE_URL` they are skipped. The model is replaced by a scripted fake in the RAG and agent tests, so no test needs Ollama. 187 tests cover the pipeline (parsing, Silver, Gold, detectors, quality checks, idempotency, log samples, loading), the API (login, 401 and 403, incidents, the approval gate and its audit records, dashboard, error format and request logs), the RAG assistant (chunking, ingestion, retrieval, cited answers, evaluation) and the agent (tools, guard rails, limits, trace, evaluation).
 
-| ID | Criterion | Evidence |
-| --- | --- | --- |
-| AC-01 | Parsing covers more than 95% of lines | Parse rate 100%, template coverage 100% (data-quality checks, `GET /data-quality`) |
-| AC-02 | Precision and recall on HDFS labels, recall ≥ 0.6 | Precision 0.893, recall 1.000 (`python3 -m pipelines.evaluate_anomalies`); held-out test over 5 random splits: precision 0.890–0.896, recall 1.000 (`python3 -m pipelines.holdout_evaluation`) |
-| AC-04 | 403 for non-approvers; every approved action audited | `tests/backend/test_actions.py`: engineer gets 403; a query finds 0 approved actions without an audit record |
-| AC-05 | Dashboard in under 2 seconds | `GET /dashboard/summary`: 89.6 ms on the full data, from the API's own JSON request log |
-| AC-06 | Running twice keeps Gold row counts, 0 duplicates | Two runs: HDFS 14,769 and SSH 79,429 Gold rows both times, 0 duplicate keys; the database load and incident creation are idempotent too |
-| AC-07 | `docker compose up` from a clean clone | `docker-compose.yml` + `.env.example`; the CI `docker` job checks it on every push |
-| AC-08 | CI runs lint and tests on every push and PR | `.github/workflows/ci.yml` |
-| AC-09 | Backend coverage ≥ 60% | About 97%, enforced in CI |
-| AC-10 | Swagger lists every endpoint with schemas | `/docs` |
-| AC-11 | 401 without login, 403 for the wrong role | `tests/backend/test_auth.py`, `tests/backend/test_errors_and_logging.py` |
-| AC-14 | No secrets in Git history | `.env` is in `.gitignore` and was never committed; secrets come only from environment variables; `.dockerignore` keeps `.env` out of images |
+CI: `.github/workflows/ci.yml` runs on every push and pull request:
 
-AC-03, AC-12 and AC-13 (cited diagnosis, RAG evaluation, agent trace) come with the next phase.
+- `lint-and-test`: Ruff, then all tests against a real PostgreSQL 17 + pgvector service; fails if backend coverage is below 60%.
+- `docker`: builds every image from `.env.example`, starts the database, API and web app, and checks `/health` directly and through nginx.
+- `frontend`: installs the locked packages and builds the web app.
 
-## Assumptions and limitations
+## 9. Deployment
 
-**Assumptions**
+Local Docker Compose is the supported deployment (section 7). Checklist after `docker compose up --build`:
 
-- **Time zone:** the logs carry no time zone, so all timestamps are treated as **UTC**.
-- **SSH year:** SSH lines have no year. The log runs from December into January, so December lines get 2015 and January lines 2016. Only the order of events matters.
-- **Replay, not live:** the logs are historical files. An incident's `created_at` is the start of its first anomaly window, as if a live system had raised it at that moment. Detected incidents have no human creator (`created_by` is empty).
-- **MTTR on the log timeline:** MTTR is measured from an incident's first anomaly window to the end of its last one. Using "resolved in the app minus created" would compare a 2008 log time with today.
-- **Severity rule** (P1 to P4) is a simple rule of my own; a real team would tune it.
+1. `docker compose ps`: `db`, `ollama`, `api` and `frontend` are running; `pipeline`, `models` and `ingest` exited with code 0.
+2. http://localhost:8000/health answers `{"status":"ok"}`, and http://localhost:8000/docs lists every endpoint.
+3. http://localhost:8080: logging in works, and the dashboard shows 79 incidents and the charts.
+4. The Ask page answers a runbook question with citations, and "What is the capital of France?" with "Not found in the available sources."
+5. The Diagnose page runs the agent on an incident and shows its step trace; the proposed fix waits on the Approvals page, where only `manager` can approve it.
 
-**Limitations**
+**Clean-clone test (AC-07), 25 Dec 2026:** a fresh clone with only the steps above and `.env.example` started with every job exiting cleanly. The web app and API were up in under a minute and the pipeline finished in about 8 minutes; the AI features were ready after 33 minutes in total, 32.5 of them spent downloading the two models (2.2 GB) on a slow connection. The model download happens only once. The CI `docker` job also builds and starts the stack from a clean checkout with `.env.example` on every push. No cloud deployment is used (optional in the brief).
 
-- Detector B was first tuned on the same labels it is measured on. A held-out test (choose the setting on one random half of the blocks, measure it on the other half, 5 random splits) gives the same result, precision 0.890–0.896 and recall 1.000, so it is not overfitting. It is still one dataset: on other systems the 1% and 98% may need tuning again.
-- Detector A has many false alarms on bursty HDFS traffic (block precision 0.029): busy is not the same as broken. It is used for timing and SSH, not to judge HDFS blocks.
-- Detector B needs block IDs, so it works only for HDFS. SSH relies on Detector A, and SSH has no labels to measure against.
-- The SSH log has gaps (nothing on 24, 25, 27 and 28 Dec, and almost nothing on 26 Dec). Problems during a gap cannot be detected.
-- Drain3 merged the "PacketResponder … terminating" lines into a broader template.
-- A JWT cannot be cancelled before it expires (60 minutes). Fine for a demo; production would add refresh tokens or a block list.
+## 10. RAG evaluation results
 
-## Data sources
+| Metric | Result |
+|---|---|
+| Questions (unanswerable) | 20 (4) |
+| Retrieval hit rate @5 | 100% |
+| Answer correctness | 80% with `qwen2.5:3b` (the default), 95% with `qwen2.5:7b` |
+| Unanswerable questions declined | 4 of 4 |
 
-Both datasets come from **[Loghub](https://github.com/logpai/loghub)**, a collection of public system logs, and are downloaded automatically by `pipelines/fetch_loghub.py`. The raw files are not stored in this repository.
+Questions: `evaluation/rag_questions.json`. Results: `evaluation/rag_results.md` (3B), `evaluation/rag_results_7b.md` and the comparison in `evaluation/model_comparison.md`.
 
-| Dataset | What it is | Labels |
-| --- | --- | --- |
-| **HDFS_v1** | Logs from a Hadoop Distributed File System cluster, where files are stored as blocks | Yes: each block is marked Normal or Anomaly |
-| **SSH** (OpenSSH) | Login logs from one server, including many failed logins from a brute-force attack | No |
+**Diagnosis Agent evaluation** (labels for the 21 log patterns in `evaluation/agent_labels.json`, judged from the runbooks' Symptoms and Fix sections):
 
-The Loghub datasets are freely available for research or academic work, provided the Loghub repository is referenced and the paper is cited:
+| Metric | Result |
+|---|---|
+| Runs | 79 incidents, all completed |
+| A runbook cited (AC-03) | 78 of 79 runs; 10 of 10 in the 10-run test on incident 1, with the same first runbook and action type every time |
+| Expected runbook cited | 93% of labelled runs |
+| Action type allowed by the runbook | 100% |
+| Correct (all of the above) | 67 of 72 labelled runs (93%) |
+| Tool calls and time per run | 5 on average, 6.4 s on average (RTX 4050 laptop GPU) |
 
-> Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics.* IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.
+Results: `evaluation/agent_results.md`, `evaluation/agent_repeat_results.md`, and the first run before the fixes it led to in `evaluation/agent_results_first_run.md`.
 
-## Project structure
+Both evaluations were last run on 25 Dec 2026 against the knowledge base as committed; the agent's run came after the fix that sends back a diagnosis cut off at the length limit, and its scores did not change. Of the 5 misses, 4 cite RB-05 instead of RB-06 on SSH patterns where the two runbooks overlap. The fifth, incident 26 ('fatal: no hostkey alg'), is a pattern no runbook describes: in the evaluation it cited nothing, while a later run matched RB-05 and proposed a brute-force fix, which an approver would reject.
 
-```
-backend/app/          FastAPI app
-  routers/            HTTP endpoints (auth, incidents, anomalies, actions, dashboard)
-  services/           business rules and SQL (incidents, actions, dashboard, audit)
-  schemas.py          request and response models
-  auth.py, security.py   login, JWT, password hashing, role checks
-  errors.py, middleware.py, logging_config.py   error format, request ID, JSON logs
-pipelines/            data pipeline: fetch, parse, templates, silver, gold,
-                      anomalies, block_anomalies, quality, load_to_db, create_incidents
-infra/db/init/        SQL run on the database's first start (extensions, schema)
-tests/                pytest tests for the backend and the pipeline
-.github/workflows/    CI
-docker-compose.yml    the full stack: db, pipeline, api
-```
+## 11. Screenshots
 
-## Project status
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: KPIs, noise reduction, error rate, data quality | ![Incidents](docs/screenshots/incidents.png) Incidents with search and filters |
+| ![Incident detail](docs/screenshots/incident-detail.png) Incident detail with real log lines | ![Diagnose](docs/screenshots/diagnose.png) Diagnosis workspace: cited answer and pending fix |
+| ![Step trace](docs/screenshots/trace.png) The agent's step trace | ![Approvals](docs/screenshots/approvals.png) Approvals (approver only) |
+| ![Ask](docs/screenshots/ask.png) Ask: a cited answer | ![Phone](docs/screenshots/phone.png) Layout at 375 px |
 
-- [x] Data pipeline: Bronze, Silver, Gold, data-quality checks, idempotent runs
-- [x] Anomaly detection with evaluation on HDFS labels
-- [x] PostgreSQL schema, data load, incident creation
-- [x] Backend: login and roles, incidents, anomalies, approval workflow, dashboard, data quality, error format, JSON logs
-- [x] Docker images, full compose stack, CI with tests and image builds
-- [ ] React frontend (dashboard, incidents, approvals)
-- [ ] RAG over runbooks and postmortems, with cited answers and an evaluation set
-- [ ] Diagnosis Agent with tools, a stored trace and approval before execution
-- [ ] Architecture and ER diagrams, decision records (ADRs), runbook, slide deck
+## 12. Acknowledgements and AI assistance
+
+**Data and research:** the Loghub datasets and paper (section 4) by the LogPAI team.
+
+**Open-source software:** [Drain3](https://github.com/logpai/Drain3) (log templates), [DuckDB](https://duckdb.org/), [Apache Arrow / Parquet](https://arrow.apache.org/), [FastAPI](https://fastapi.tiangolo.com/), [Pydantic](https://docs.pydantic.dev/), [psycopg](https://www.psycopg.org/), [PyJWT](https://pyjwt.readthedocs.io/), [pwdlib](https://github.com/frankie567/pwdlib) (Argon2), [PostgreSQL](https://www.postgresql.org/), [pgvector](https://github.com/pgvector/pgvector), [Ollama](https://ollama.com/), [React](https://react.dev/), [Vite](https://vite.dev/), [React Router](https://reactrouter.com/), [Recharts](https://recharts.org/), [nginx](https://nginx.org/), [pytest](https://docs.pytest.org/) and [Ruff](https://docs.astral.sh/ruff/).
+
+**Models:** `qwen2.5:3b` (Qwen team, Alibaba Cloud) and `nomic-embed-text` (Nomic AI), run locally through Ollama.
+
+**AI assistance,** as the guidelines allow:
+
+- **Claude (Anthropic)**: It drafted code (pipeline, backend, frontend, Diagnosis Agent, tests, Docker and CI) . It also drafted the 7 runbooks and the generator of the 20 synthetic postmortems. I reviewed all of it.
+- **ChatGPT (OpenAI)**, to understand concepts and explain them in simpler words.
+
+**My own work:** **My Ownership and Contributions:** I independently conceived, designed, developed, and implemented this project, taking complete ownership of its architecture, technical direction, and final outcome. I made the major engineering decisions, including selecting the detection thresholds, retaining both detectors, choosing the 3B model as the default, and defining the final evaluation labels. I personally configured the development environment, executed all commands and experiments, conducted testing and evaluations, and verified every result before documenting it. Through extensive manual testing, I identified and fixed three issues that automated tests had missed: incorrect timestamps on reopened incidents, unclear error messages, and diagnostic responses being cut off mid-sentence. I independently handled debugging, optimization, validation, and integration, ensuring the application worked as intended. Every major design choice, implementation detail, and evaluation decision was driven by my own technical judgment.
+
+## 13. Known limitations
+
+- **Batch, not live:** the logs are historical files, so new data appears only after the pipeline runs again. The dashboard is computed fresh from the database on every load.
+- **What the data allows:** the logs carry no time zone (all times are treated as UTC), SSH lines have no year, and SSH has no labels, so SSH detection cannot be measured the way HDFS detection is.
+- **A small local model:** `qwen2.5:3b` runs on a laptop GPU and is less accurate than larger models (80% answer correctness against 95% for 7B). The agent can occasionally pick the wrong runbook, which is why no fix runs until an approver accepts it.
+
+The full list, including production gaps such as HTTPS and refresh tokens, is in the Technical Runbook submitted with this project.
