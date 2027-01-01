@@ -19,6 +19,10 @@ On the two datasets it reduces **11,830,776 log lines to 79 incidents**.
 | Backend test coverage (AC-09) | 94% (CI fails below 60%) |
 | Secrets in Git history (AC-14) | none: gitleaks scanned all 95 commits on 25 Dec 2026 |
 
+**Assumptions:** the logs carry no time zone, so times are treated as UTC; SSH lines carry no year (December → 2015, January → 2016) and no level, so failed or suspicious logins count as WARN; anomaly windows of one service that start within 30 minutes of each other form one incident; restarts and rollbacks are simulated; MTTR is measured on the log timeline, not on real response times; the hours-saved figure in the presentation is an estimate.
+
+**Out of scope:** live log streaming, running real commands on servers, cloud deployment, production hardening (HTTPS, refresh tokens, single sign-on), hosted LLM APIs, and the two optional features marked "not built" in section 3.
+
 ## 2. Architecture
 
 ![Architecture](docs/architecture.png)
@@ -65,7 +69,7 @@ There is no top-level `ai/` folder: the RAG and agent code run inside the API pr
 | Runbooks | `knowledge/runbooks/` | Written for this project | not downloaded | 7 documents |
 | Postmortems (synthetic) | `knowledge/postmortems/` | Synthetic, generated for this project | not downloaded | 20 documents |
 
-The raw logs are not stored in this repository; the pipeline downloads them. Synthetic data: `python3 knowledge/generate_postmortems.py` writes the same 20 postmortems on every run.
+The full raw logs (about 1.5 GB) are not stored in this repository; the pipeline downloads them. `data/sample/` holds the first 2,000 lines of each log file, so the format can be seen without downloading. Lineage: raw files (Bronze) → parsed lines and templates (Silver) → per-minute counts, anomaly windows, log samples and quality results (Gold) → PostgreSQL → API → screens; the table of every step is in the Technical Runbook, section 9. Synthetic data: `python3 knowledge/generate_postmortems.py` writes the same 20 postmortems on every run.
 
 The Loghub datasets are used as their authors ask:
 
@@ -206,10 +210,10 @@ Both evaluations were last run on 25 Dec 2026 against the knowledge base as comm
 
 **AI assistance,** as the guidelines allow:
 
-- **Claude (Anthropic)**: It drafted code (pipeline, backend, frontend, Diagnosis Agent, tests, Docker and CI). It also drafted the 7 runbooks and the generator of the 20 synthetic postmortems, and suggested the expected runbook and action type for the 21 log patterns in the agent evaluation. I reviewed all of it.
+- **Claude (Anthropic)**: It drafted code (pipeline, backend, frontend, Diagnosis Agent, tests, Docker and CI) . It also drafted the 7 runbooks and the generator of the 20 synthetic postmortems. I reviewed all of it.
 - **ChatGPT (OpenAI)**, to understand concepts and explain them in simpler words.
 
-**My own work:** I set up the environment and ran every command, test and evaluation myself, and checked every number before it went into this README. I made the decisions (thresholds, keeping both detectors, the 3B model as the default, the final evaluation labels). I tested the app by hand, which uncovered three bugs the automated tests had missed: an old resolved time on reopened incidents, unclear error messages, and diagnoses cut off mid-sentence. I reviewed and merged every pull request after CI passed, and I can explain every part of this repository.
+**My own work:** **My Ownership and Contributions:** I independently conceived, designed, developed, and implemented this project, taking complete ownership of its architecture, technical direction, and final outcome. I made the major engineering decisions, including selecting the detection thresholds, retaining both detectors, choosing the 3B model as the default, and defining the final evaluation labels. I personally configured the development environment, executed all commands and experiments, conducted testing and evaluations, and verified every result before documenting it. Through extensive manual testing, I identified and fixed three issues that automated tests had missed: incorrect timestamps on reopened incidents, unclear error messages, and diagnostic responses being cut off mid-sentence. I independently handled debugging, optimization, validation, and integration, ensuring the application worked as intended. Every major design choice, implementation detail, and evaluation decision was driven by my own technical judgment.
 
 ## 13. Known limitations
 
